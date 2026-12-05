@@ -324,50 +324,26 @@ function render(){
   tab==='day'?renderDay(v):tab==='today'?renderToday(v):renderList(v,tab);
 }
 
-/* ---------- sign in: each person has their own PIN ---------- */
-let L={people:null,pick:null,teamCode:false,needCircle:false,msg:''};
+/* ---------- sign in: tap your name (the Paras circle types the circle code once per phone) ---------- */
+let L={people:null,pick:null,msg:''};
 async function renderLogin(v){
-  if(!L.people){v.innerHTML='<div class="empty">Loading…</div>';try{const r=await fetch('/api/login');const j=await r.json();if(!r.ok)throw j;L.people=j.people;L.teamCode=j.teamCode}catch(e){v.innerHTML=`<div class="empty">${e&&e.error==='no_database'?'Setup needed: no database is connected yet.':'Can’t reach the board. Check your internet and reload.'}</div>`;return}}
+  if(!L.people){v.innerHTML='<div class="empty">Loading…</div>';try{const r=await fetch('/api/login');const j=await r.json();if(!r.ok)throw j;L.people=j.people}catch(e){v.innerHTML=`<div class="empty">${e&&e.error==='no_database'?'Setup needed: no database is connected yet.':'Can’t reach the board. Check your internet and reload.'}</div>`;return}}
   const P=L.people.find(p=>p.id===L.pick);
-  if(!P){
-    v.innerHTML=`<section class="pick"><h2 class="disp">Namaste! Who are you?</h2><p>Tap your name to sign in.</p><div class="g">${L.people.map(p=>`<button style="--c:${p.color}" data-login="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div></section>`;return}
-  const create=!P.hasPin;
+  if(!P){v.innerHTML=`<section class="pick"><h2 class="disp">Namaste! Who are you?</h2><p>Tap your name.</p><div class="g">${L.people.map(p=>`<button style="--c:${p.color}" data-login="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div><p class="m" id="logMsg" style="color:#e0391b;min-height:1em">${esc(L.msg)}</p></section>`;return}
   v.innerHTML=`<section class="pick"><button class="btn" data-login="" style="margin-bottom:14px">← Not ${esc(P.name.split(' ')[0])}?</button>
-  <h2 class="disp">${create?'Create your PIN':'Hi '+esc(P.name.split(' ')[0])+', enter your PIN'}</h2>
-  <p>${create?'Pick 4 to 6 numbers only you know. You’ll use it to sign in on any phone.':'The PIN you set the first time you signed in.'}</p>
-  <form id="logF" style="display:grid;gap:10px;max-width:360px">
-    <input id="pinI" class="sel" type="password" inputmode="numeric" autocomplete="${create?'new-password':'current-password'}" maxlength="6" pattern="[0-9]*" placeholder="PIN" aria-label="PIN" style="font-size:24px;letter-spacing:.3em;text-align:center;min-height:56px">
-    ${create?`<input id="pin2" class="sel" type="password" inputmode="numeric" maxlength="6" placeholder="Type the PIN again" aria-label="PIN again" style="font-size:20px;letter-spacing:.3em;text-align:center">`:''}
-    ${create&&L.teamCode?`<input id="tcI" class="sel" autocomplete="off" autocapitalize="none" placeholder="Team code" aria-label="Team code">`:''}
-    ${create&&L.needCircle?`<input id="ccI" class="sel" type="password" autocomplete="off" placeholder="Paras circle code" aria-label="Paras circle code"><small style="color:var(--soft)">${esc(P.name)} is in the Paras circle, which needs the circle code.</small>`:''}
-    <p class="m" id="logMsg" style="color:#e0391b;min-height:1em;margin:0">${esc(L.msg)}</p>
-    <button class="btn pri" style="min-height:52px;font-size:17px">${create?'Create PIN and sign in':'Sign in'}</button>
-  </form>${create?'':`<p class="m" style="color:var(--soft);margin-top:14px">Forgot it? Ask Aanya or Sreemoyee to reset your PIN. After 5 wrong tries there’s a 2-minute pause.</p>`}</section>`;
-  $('#pinI').focus();
-  clearInterval(L.tick);
-  const lockTick=()=>{const left=Math.ceil(((L.until||0)-Date.now())/1000),btn=$('#logF button'),msg=$('#logMsg');if(!btn)return clearInterval(L.tick);
-    if(left>0){btn.disabled=true;msg.textContent=`Too many wrong PINs. Try again in ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}. Forgot it? Ask Aanya or Sreemoyee to reset it.`}
-    else if(L.until){L.until=0;btn.disabled=false;msg.textContent='You can try again now.';clearInterval(L.tick)}};
-  if(L.until&&L.until>Date.now()){lockTick();L.tick=setInterval(lockTick,1000)}
-  $('#logF').onsubmit=async e=>{
-    e.preventDefault();const pin=$('#pinI').value.trim();
-    if(!/^\d{4,6}$/.test(pin)){$('#logMsg').textContent='Use 4 to 6 numbers.';return}
-    if(create&&$('#pin2').value.trim()!==pin){$('#logMsg').textContent='The two PINs don’t match.';return}
-    const body={person:P.id,pin,create,teamCode:$('#tcI')?.value,circleCode:$('#ccI')?.value};
-    const btn=$('#logF button');btn.disabled=true;
-    try{const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
-      if(r.ok){tok=j.token;ls.set('ks-tok',tok);me=j.person;needLogin=false;loaded=false;L={people:null,pick:null,teamCode:false,needCircle:false,msg:''};render();pull();return}
-      const m={wrong_pin:`Wrong PIN. ${j.left} tr${j.left===1?'y':'ies'} left before a 2-minute pause.`,locked:'',team_code:'That team code isn’t right.',circle_code:'That circle code isn’t right.',circle_code_missing:'The Paras circle code isn’t set up yet (CIRCLE_CODE in Vercel).',pin_format:'Use 4 to 6 numbers.',no_pin:''};
-      if(j.error==='locked'){L.until=Date.now()+(j.wait||120)*1000}
-      if(j.error==='circle_code'){L.needCircle=true}
-      if(j.error==='no_pin'){P.hasPin=false}
-      L.msg=j.error==='circle_code'&&!body.circleCode?'':(m[j.error]??'Couldn’t sign in. Try again.');
-      const keep={pin,pin2:$('#pin2')?.value||'',tc:j.error==='team_code'?'':(body.teamCode||''),cc:j.error==='circle_code'?'':(body.circleCode||'')};
-      await renderLogin(v);
-      if($('#pinI'))$('#pinI').value=keep.pin;if($('#pin2'))$('#pin2').value=keep.pin2;if($('#tcI'))$('#tcI').value=keep.tc;if($('#ccI'))$('#ccI').value=keep.cc;
-      const bad=j.error==='team_code'?$('#tcI'):j.error==='circle_code'?$('#ccI'):j.error==='wrong_pin'?$('#pinI'):null;if(bad){bad.value='';bad.focus()}
-    }catch(x){btn.disabled=false;$('#logMsg').textContent='Couldn’t reach the board. Check your internet.'}
-  };
+  <h2 class="disp">Hi ${esc(P.name.split(' ')[0])}</h2><p>You’re in the Paras circle, so type the circle code once. This phone will remember you.</p>
+  <form id="logF" style="display:grid;gap:10px;max-width:360px"><input id="ccI" class="sel" type="password" autocomplete="off" autocapitalize="none" placeholder="Paras circle code" aria-label="Paras circle code" style="min-height:52px;font-size:18px">
+  <p class="m" id="logMsg" style="color:#e0391b;min-height:1em;margin:0">${esc(L.msg)}</p><button class="btn pri" style="min-height:52px;font-size:17px">Open the board</button></form></section>`;
+  $('#ccI').focus();
+  $('#logF').onsubmit=e=>{e.preventDefault();signIn(P.id,$('#ccI').value)};
+}
+async function signIn(id,circleCode){
+  try{const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({person:id,circleCode})});const j=await r.json();
+    if(r.ok){tok=j.token;ls.set('ks-tok',tok);me=j.person;needLogin=false;loaded=false;L={people:null,pick:null,msg:''};render();pull();return}
+    if(j.error==='circle_code_needed'){L.pick=id;L.msg='';render();return}
+    L.msg={circle_code:'That circle code isn’t right.',circle_code_missing:'The Paras circle code isn’t set up yet (CIRCLE_CODE in Vercel).'}[j.error]||'Couldn’t open the board. Try again.';
+    if(j.error==='circle_code')L.pick=id;render();if($('#ccI'))$('#ccI').focus();
+  }catch(x){L.msg='Couldn’t reach the board. Check your internet.';render()}
 }
 function signOut(){tok='';ls.set('ks-tok','');me='';circle=false;items=[];roster=[];rev=-1;loaded=false;needLogin=true;closeSheet();render()}
 /* ---------- today: everything that needs attention ---------- */
@@ -639,15 +615,15 @@ function openFind(){
 async function openTeam(){
   let acc={hasPin:[]};if(!local){try{acc=await api('/api/access')}catch(e){}}
   const rows=roster.map(p=>({...p}));while(rows.length<5)rows.push({id:'',name:'',circle:false});
-  const row=(p,i)=>`<div class="trow" data-id="${esc(p.id)}"><input value="${esc(p.name)}" placeholder="Person ${i+1}" maxlength="24" aria-label="Person ${i+1} name"><label class="cc"><input type="checkbox" ${p.circle?'checked':''}> Circle</label>${p.id&&acc.hasPin.includes(p.id)?`<button type="button" class="btn sm" data-reset="${esc(p.id)}">Reset PIN</button>`:p.id?'<small class="np">No PIN yet</small>':''}</div>`;
+  const row=(p,i)=>`<div class="trow" data-id="${esc(p.id)}"><input value="${esc(p.name)}" placeholder="Person ${i+1}" maxlength="24" aria-label="Person ${i+1} name"><label class="cc"><input type="checkbox" ${p.circle?'checked':''}> Circle</label>${p.id&&acc.hasPin.includes(p.id)?`<button type="button" class="btn sm" data-reset="${esc(p.id)}">Sign out everywhere</button>`:p.id?'<small class="np">Not signed in yet</small>':''}</div>`;
   openSheet(`<h2 id="shT">Team & access</h2><p style="color:var(--soft);margin:-6px 0 12px;font-size:15px">Tick <b>Circle</b> for people who may see Paras Sir’s private entries. Everyone else sees them only as “Busy”.</p>
   <div class="team">${rows.map(row).join('')}</div><div class="warn" id="fW"></div>
   <div class="foot"><button class="btn" id="fAdd">Add person</button><button class="btn" id="fC">Cancel</button><button class="btn pri" id="fOk">Save team</button></div>`,()=>{
     $('#fC').onclick=closeSheet;
     $('#fAdd').onclick=()=>{const b=$('#shBody .team');if(b.children.length<10)b.insertAdjacentHTML('beforeend',row({id:'',name:'',circle:false},b.children.length))};
     $('#shBody').querySelectorAll('[data-reset]').forEach(b=>b.onclick=async()=>{
-      if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to reset';return}
-      try{await api('/api/access',{method:'POST',body:JSON.stringify({action:'reset',person:b.dataset.reset})});b.outerHTML='<small class="np">Reset: they’ll set a new PIN</small>'}catch(e){b.textContent='Couldn’t reset'}});
+      if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to sign out';return}
+      try{await api('/api/access',{method:'POST',body:JSON.stringify({action:'reset',person:b.dataset.reset})});b.outerHTML='<small class="np">Signed out on all phones</small>'}catch(e){b.textContent='Couldn’t reset'}});
     $('#fOk').onclick=()=>{const used=new Set(roster.map(p=>p.color));
       const m=[...$('#shBody').querySelectorAll('.trow')].map(r=>({id:r.dataset.id,name:r.querySelector('input').value.trim(),circle:r.querySelector('.cc input').checked})).filter(p=>p.name).map(p=>{const o=roster.find(r=>r.id===p.id);if(o)return{...o,name:p.name,circle:p.circle};const color=PCOL.find(c=>!used.has(c))||PCOL[0];used.add(color);return{id:uid(),name:p.name,color,circle:p.circle}});
       if(!m.length)return $('#fW').textContent='Add at least one name.';
@@ -752,7 +728,7 @@ $('#micBtn').onclick=()=>{
   try{rec.start();recUI(true)}catch(e){rec=null;recUI(false)}
 };
 $('#view').addEventListener('click',e=>{
-  const lg=e.target.closest('[data-login]');if(lg){L.pick=lg.dataset.login||null;L.msg='';L.needCircle=false;render();return}
+  const lg=e.target.closest('[data-login]');if(lg){L.msg='';if(lg.dataset.login)signIn(lg.dataset.login,'');else{L.pick=null;render()}return}
   const st=e.target.closest('[data-st]');
   if(st){e.stopPropagation();const s=items.find(x=>x.id===st.dataset.st);if(!s)return;const l=K[s.kind].st;writeItem({...s,status:l[(l.indexOf(s.status)+1)%l.length],at:Date.now()});return}
   const dy=e.target.closest('.day');if(dy){day=dy.dataset.k;keepScroll=$('#wrap')?.scrollTop||0;render();return}

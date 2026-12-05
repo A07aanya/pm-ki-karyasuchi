@@ -1,5 +1,5 @@
-// Paras circle only. GET -> who has set a PIN. POST {action:'reset', person} -> clears that PIN
-// (signs them out everywhere; they set a new one next time).
+// Paras circle only. GET -> who has signed in. POST {action:'reset', person} -> signs that person
+// out on every phone (they tap their name again; circle members re-enter the circle code).
 import { getAuthIds, delAuth, failCount } from '../lib/store.mjs';
 import { login } from '../lib/auth.mjs';
 import { body, ID_RE } from '../lib/http.mjs';
