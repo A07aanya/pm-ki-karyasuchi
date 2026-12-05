@@ -44,9 +44,36 @@ Tap **Alerts** (the bell) on each phone and allow notifications. People then get
 
 No setup is needed: the notification keys are created and stored in the database automatically. **On iPhone**, add the board to the Home Screen first (Safari → Share → Add to Home Screen), then tap Alerts from there.
 
+## Meeting reminders (30 or 45 min before, or any time you choose)
+
+Each person taps the **bell**, then picks *Remind me before my meetings* (15 min, 30 min, 45 min or 1 hour, one or more) and turns on notifications. Reminders go to everyone added to a meeting or appointment.
+
+Vercel's free plan only runs scheduled jobs once a day, so a free timer checks for due reminders every 5 minutes:
+
+1. In Vercel → **Settings → Environment Variables**, add `CRON_SECRET` set to any long random word, then redeploy.
+2. Make a free account at **cron-job.org** and choose **Create cronjob**:
+   - URL: `https://YOUR-SITE.vercel.app/api/remind?key=YOUR_CRON_SECRET`
+   - Schedule: **every 5 minutes**
+3. Save. Open the URL yourself once: it should show `{"ok":true,...}`.
+
+## WhatsApp reminders (optional)
+
+This uses Meta's official **WhatsApp Cloud API**. Free test numbers work straight away. For real use, Meta charges a small fee per reminder (about ₹0.12 for a "utility" message in India), billed by Meta.
+
+1. Go to **developers.facebook.com → My Apps → Create app → Business**, then add **WhatsApp**.
+2. Under **WhatsApp → API Setup**, copy the **Phone number ID** and create a **permanent access token** (Business Settings → System users → Generate token with `whatsapp_business_messaging`).
+3. Under **WhatsApp Manager → Message templates**, create a template:
+   - Name: `meeting_reminder` · Category: **Utility** · Language: **English**
+   - Body: `Reminder: {{1}} starts at {{2}} (in {{3}} minutes). – PM ki Karyasuchi`
+   - Wait for it to be approved (usually minutes).
+4. In Vercel, add `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID`, then redeploy. If your template has a different name or language, also add `WHATSAPP_TEMPLATE` and `WHATSAPP_LANG` (for example `en_US`).
+5. Each person adds their WhatsApp number under the bell and ticks *Send my meeting reminders on WhatsApp*.
+
+While the app is still in Meta's test mode, add each person's number as a test recipient in **API Setup**.
+
 ## Something not working?
 
-Open `your-site.vercel.app/api/health`. It shows whether the database, team code and smart-fill are found. Any problem also shows as an orange message at the top of the board.
+Open `your-site.vercel.app/api/health`. It shows whether the database, team code, smart-fill, reminder key and WhatsApp are set up. Any problem also shows as an orange message at the top of the board.
 
 ## Run it on your computer
 
