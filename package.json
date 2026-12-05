@@ -6,7 +6,7 @@
     "dev": "node serve.mjs"
   },
   "engines": {
-    "node": ">=18"
+    "node": "22.x"
   },
   "dependencies": {
     "redis": "4.7.0",
