@@ -2,7 +2,7 @@
 
 Paras Mani's shared schedule for the team: follow-ups, client meetings, team meetings, appointments, and who's free. It works on phones, has light and dark themes, voice typing, and smart-fill that turns a sentence like "Steffi kal 4 baje, Paras sir aur Aanya" into a filled-in entry.
 
-It starts with the team (Andy, Paras Mani, Aanya, Sreemoyee, Arti Kabra, Deep) and the 28 entries from the Karyasuchi sheet already loaded.
+It starts with the team (Paras Mani, Aanya, Sreemoyee, Arti Kabra, Deep) and the 28 entries from the Karyasuchi sheet already loaded.
 
 ## Put it on Vercel (about 10 minutes, on a laptop)
 
