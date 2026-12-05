@@ -2,6 +2,13 @@
   "name": "pm-ki-karyasuchi",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "node serve.mjs" },
-  "engines": { "node": ">=18" }
+  "scripts": {
+    "dev": "node serve.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "redis": "4.7.0"
+  }
 }

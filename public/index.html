@@ -304,7 +304,7 @@ let keepScroll=0;
 async function api(path,opt={}){
   const r=await fetch(path,{...opt,headers:{'content-type':'application/json','x-team-code':code,...(opt.headers||{})}});
   if(r.status===401){needCode=true;loaded=true;render();throw {code:'code'}}
-  if(!r.ok)throw {code:'http',status:r.status};
+  if(!r.ok){let j={};try{j=await r.json()}catch(x){}throw {code:'http',status:r.status,reason:j.error,detail:j.detail}}
   return r.json();
 }
 async function writeItem(s){
@@ -325,7 +325,10 @@ async function pull(){
   if(local||busy)return;
   try{const d=await api('/api/data');ai=!!d.ai;needCode=false;
     if(d.rev!==rev||!loaded){rev=d.rev;roster=d.roster||[];items=d.items||[];loaded=true;if($('#note').textContent.startsWith('Can’t reach')||$('#note').textContent.startsWith('That change'))note('');if(!S){keepScroll=$('#wrap')?.scrollTop||keepScroll;render()}}
-  }catch(e){if(e&&e.code==='code')return;if(location.protocol==='file:'){local=true;loaded=true;render();return}note('Can’t reach the board right now. It will update as soon as you’re back online.')}
+  }catch(e){if(e&&e.code==='code')return;if(location.protocol==='file:'){local=true;loaded=true;render();return}
+    if(e&&e.reason==='no_database')note('Setup needed: no database is connected. In Vercel, open the project → Storage → connect Upstash for Redis, then Redeploy.');
+    else if(e&&e.reason==='database_error')note('The database is connected but not answering. In Vercel, check Storage, then Redeploy. ('+(e.detail||'')+')');
+    else note('Can’t reach the board right now. It will update as soon as you’re back online.');}
 }
 
 /* ---------- entry sheet ---------- */
