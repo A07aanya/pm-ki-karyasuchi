@@ -1,0 +1,7 @@
+{
+  "name": "pm-ki-karyasuchi",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "node serve.mjs" },
+  "engines": { "node": ">=18" }
+}
