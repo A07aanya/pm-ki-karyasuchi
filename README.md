@@ -29,7 +29,10 @@ To use your own domain, add it under **Settings → Domains**.
 Tap **Upload file** (bottom right) and pick the Karyasuchi Excel (.xlsx, .xls or .csv) or a PDF. The board shows what's new and what changed. Untick anything you don't want, then tap **Update**.
 
 - **Excel files in the Karyasuchi layout** are read on the phone itself, so they don't need smart-fill. The page recognises the "Follow Up Contacts", "Client/Organisation", "Concerned Team" and "Name / Appointee Details" sheets.
+- **Weekly timetables** (days across the top and times down the side, or the other way round) become **Busy** or **Free** blocks for the person you pick, for the next 1–12 weeks, on the "Who's free" board. Back-to-back periods are joined, and lunch and breaks are skipped. Uploading a new version updates the same blocks instead of duplicating them.
 - **PDFs and other layouts** are read by Claude, so they need `ANTHROPIC_API_KEY`.
+
+The upload button is on the Today page, on the "Who's free" tab ("Upload timetable"), and in the + menu.
 
 ## Notifications
 

@@ -19,7 +19,8 @@ Today is ${String(b.today || '').slice(0, 10)}. Dates in the file are Indian sty
 Kinds: "followup" (sheet of follow-up contacts), "client" (client/organisation meetings), "team" (internal team or project meetings), "appt" (appointments of Paras Mani with outside people), "free" (someone's free time).
 Status must be one of — followup: To call, Called, Waiting, Done · client: Scheduled, Met, Follow up, Won, Lost · team: Scheduled, Done, Closed · appt: To schedule, Confirmed, Done, Cancelled. Pick the closest; if the file has no status use the first. Put any other status wording into notes.
 Skip rows that have no name/title at all, and header rows.
-Reply with only JSON: {"entries":[{"kind":"...","title":"name / client / team","date":"YYYY-MM-DD or empty","start":"HH:MM 24h or empty","end":"HH:MM or empty","who":[team member names attending],"agenda":"","notes":"phone, details","lead":"","nextDate":"YYYY-MM-DD or empty","timeline":"","requirements":"","status":"..."}]}`;
+If the file (or part of it) is a WEEKLY TIMETABLE — a grid of weekdays and times such as a class or work timetable — do not turn its cells into entries; instead list every filled slot in "timetable.blocks" (skip breaks/lunch/free), and put whose timetable it is in "timetable.person" if the file says (else empty).
+Reply with only JSON: {"timetable":{"person":"","blocks":[{"day":"Mon","start":"HH:MM","end":"HH:MM","title":"class or activity"}]},"entries":[{"kind":"...","title":"name / client / team","date":"YYYY-MM-DD or empty","start":"HH:MM 24h or empty","end":"HH:MM or empty","who":[team member names attending],"agenda":"","notes":"phone, details","lead":"","nextDate":"YYYY-MM-DD or empty","timeline":"","requirements":"","status":"..."}]}`;
   const content = pdf
     ? [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf } }, { type: 'text', text: instr }]
     : [{ type: 'text', text: instr + '\n\nFile contents:\n"""' + text + '"""' }];
@@ -35,7 +36,8 @@ Reply with only JSON: {"entries":[{"kind":"...","title":"name / client / team","
     const m = t.match(/\{[\s\S]*\}/);
     if (!m) return res.status(502).json({ error: 'ai_bad_json' });
     const j = JSON.parse(m[0]);
-    res.status(200).json({ entries: Array.isArray(j.entries) ? j.entries.slice(0, 300) : [] });
+    const tt = j.timetable && Array.isArray(j.timetable.blocks) ? { person: String(j.timetable.person || '').slice(0, 60), blocks: j.timetable.blocks.slice(0, 200) } : null;
+    res.status(200).json({ entries: Array.isArray(j.entries) ? j.entries.slice(0, 300) : [], timetable: tt });
   } catch (e) {
     res.status(502).json({ error: 'ai_failed' });
   }

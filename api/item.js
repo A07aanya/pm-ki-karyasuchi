@@ -5,7 +5,7 @@ import { notify, label, when } from '../lib/push.mjs';
 import { authed, body, cleanItem } from '../lib/http.mjs';
 
 async function tell(before, after, roster) {
-  if (after.kind === 'free') return;
+  if (after.kind === 'free' || after.kind === 'busy') return;
   const name = (id) => (roster.find((p) => p.id === id) || {}).name || 'Someone';
   const by = name(after.by), title = after.title || label(after.kind);
   const newPeople = after.who.filter((w) => w !== after.by && !(before && before.who || []).includes(w));

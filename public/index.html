@@ -117,6 +117,12 @@ button,select,input,textarea{font:inherit;color:inherit}
 .speak{width:100%;min-height:60px;border-radius:30px;border:0;background:var(--ink);color:var(--bg);display:flex;align-items:center;gap:12px;padding:0 8px;font-size:17px;font-weight:600;cursor:pointer;box-shadow:var(--sh);text-align:left}
 .speak i{width:44px;height:44px;border-radius:50%;background:var(--now);color:#fff;display:grid;place-items:center;flex:none}.speak i svg{width:22px;height:22px}
 .speak small{display:block;font-weight:400;font-size:13px;opacity:.7}
+.upl{width:100%;margin-top:8px;min-height:60px;border-radius:30px;border:1.5px dashed color-mix(in srgb,var(--ink) 30%,transparent);background:none;display:flex;align-items:center;gap:12px;padding:6px 8px;cursor:pointer;text-align:left;color:var(--ink)}
+.upl i{width:44px;height:44px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;flex:none}.upl i svg{width:20px;height:20px}
+.upl b{display:block;font-weight:600}.upl small{display:block;color:var(--soft);font-size:13px;line-height:1.3}
+.tt{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:4px 0 14px}
+.tt div{border-radius:10px;padding:6px 10px;background:var(--panel);border:1px solid var(--line);font-size:13px;line-height:1.3}
+.tt b{display:block;font-weight:600;font-size:14px}
 .lh{display:flex;gap:8px;align-items:center;padding:14px max(4vw,14px) 6px;max-width:860px;flex-wrap:wrap}
 .srch{flex:1 1 220px;display:flex;align-items:center;gap:8px;min-height:46px;border-radius:23px;border:1px solid var(--line);background:var(--panel);padding:0 14px}
 .srch svg{width:18px;height:18px;color:var(--soft);flex:none}
@@ -230,7 +236,8 @@ const K={
   client:{label:'Client meeting',tab:'Clients',name:'Client / organisation',c:'#f08c00',st:['Scheduled','Met','Follow up','Won','Lost']},
   team:{label:'Team meeting',tab:'Team',name:'Team / project',c:'#12a6a1',st:['Scheduled','Done','Closed']},
   appt:{label:'Appointment',tab:'Appointments',name:'Name',c:'#7a4fd1',st:['To schedule','Confirmed','Done','Cancelled']},
-  free:{label:'Free time',tab:'',name:'',c:'#2457c5',st:[]}
+  free:{label:'Free time',tab:'',name:'',c:'#2457c5',st:[]},
+  busy:{label:'Busy',tab:'',name:'What (class, work…)',c:'#6d6a7e',st:[]}
 };
 const CLOSED=new Set(['Done','Closed','Won','Lost','Cancelled']);
 const START=7,END=23,HH=54,PX=HH/60;
@@ -305,19 +312,21 @@ function renderPick(v){
 /* ---------- today: everything that needs attention ---------- */
 function renderToday(v){
   const n=new Date(),t=keyOf(n),tm=keyOf(addDays(n,1)),hr=n.getHours();
-  const open=items.filter(s=>s.kind!=='free'&&!CLOSED.has(s.status));
+  const open=items.filter(s=>s.kind!=='free'&&s.kind!=='busy'&&!CLOSED.has(s.status));
   const byT=(a,b)=>(a.date||'').localeCompare(b.date||'')||((a.start??9999)-(b.start??9999));
   const g=[['Overdue',open.filter(s=>s.date&&s.date<t),'late'],['Today',open.filter(s=>s.date===t),'tdy'],['Tomorrow',open.filter(s=>s.date===tm),'tmr']];
   const p=person(me),greet=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
   let h=`<section class="hero"><p class="hi">${greet}${p?', '+esc(p.name.split(' ')[0]):''}</p><h2>${n.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</h2>
   <div class="stats">${g.map(([l,a,c])=>`<button class="stat ${c==='late'?'late':''} ${a.length?'':'zero'}" data-jump="${c}"><b>${a.length}</b><span>${l}</span></button>`).join('')}</div>
-  <button class="speak" id="speakBtn"><i>${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'}</i><span>Tap to speak<small>“Steffi kal 4 baje, Paras sir aur Aanya”</small></span></button></section><div class="list">`;
+  <button class="speak" id="speakBtn"><i>${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'}</i><span>Tap to speak<small>“Steffi kal 4 baje, Paras sir aur Aanya”</small></span></button>
+  <button class="upl" data-upload><i>${UPI}</i><span><b>Upload Excel or PDF</b><small>Karyasuchi sheet or a weekly timetable: the schedule fills itself in</small></span></button></section><div class="list">`;
   for(const [title,arr,c] of g){if(!arr.length&&c!=='tdy')continue;h+=`<section class="grp" id="g-${c}"><h3 ${c==='late'?'style="color:#e0391b"':''}>${title} <small>${arr.length}</small></h3>${arr.length?arr.sort(byT).map(x=>card(x,1)).join(''):`<p class="count" style="padding:0">Nothing planned for today yet. Tap + to add something.</p>`}</section>`}
   const nod=open.filter(s=>!s.date);
   if(nod.length)h+=`<details class="grp"><summary>Waiting for a date (${nod.length})</summary>${nod.map(x=>card(x,1)).join('')}</details>`;
   v.innerHTML=h+'</div>';
 }
 /* ---------- list view (the four registers) ---------- */
+const UPI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>';
 const SRCH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
 function renderList(v,k){
   const kinds=k==='meet'?(seg==='all'?['client','team']:[seg]):[k],t=keyOf(new Date());
@@ -356,7 +365,7 @@ function card(s,showKind){
 /* ---------- day board ---------- */
 function renderDay(v){
   let d='';for(let i=-3;i<18;i++){const x=addDays(today,i),k=keyOf(x);d+=`<button class="day${k===day?' on':''}${i===0?' today':''}" data-k="${k}"><small>${i===0?'Today':x.toLocaleDateString('en-IN',{weekday:'short'})}</small><b>${x.getDate()}</b><small>${x.toLocaleDateString('en-IN',{month:'short'})}</small></button>`}
-  const loose=items.filter(s=>s.date===day&&s.kind!=='free'&&(!isT(s.start)||!(s.who||[]).length));
+  const loose=items.filter(s=>s.date===day&&s.kind!=='free'&&s.kind!=='busy'&&(!isT(s.start)||!(s.who||[]).length));
   const hours=END-START,H=hours*HH,a=availOn(day),n=roster.length;
   let g=`<div class="grid" style="--n:${n};--hh:${HH}px"><div class="hd g0"></div><div class="hd" title="People free at the same time" style="font-size:12px;padding-inline:0">Free</div>`;
   for(const p of roster)g+=`<div class="hd"><i style="background:${p.color}"></i>${esc(p.name)}${p.id===me?' (you)':''}</div>`;
@@ -375,7 +384,7 @@ function renderDay(v){
     g+=`<div class="col" data-p="${esc(p.id)}" style="height:${H}px" tabindex="0" aria-label="${esc(p.name)}: tap to add">${b}</div>`}
   g+='</div>';
   v.innerHTML=`<nav class="days" id="days" aria-label="Pick a day">${d}</nav>
-  <div class="bar"><div class="legend"><span><i class="sw" style="background:repeating-linear-gradient(135deg,#2457c5 0 3px,transparent 3px 6px);border:1.5px solid #2457c5"></i>Free</span>${['client','team','appt','followup'].map(k=>`<span><i class="sw" style="background:${K[k].c}"></i>${K[k].label}</span>`).join('')}<span><i class="sw" style="background:var(--now)"></i>How many free together</span></div><button class="btn" id="findBtn">Find a time</button></div>
+  <div class="bar"><div class="legend"><span><i class="sw" style="background:repeating-linear-gradient(135deg,#2457c5 0 3px,transparent 3px 6px);border:1.5px solid #2457c5"></i>Free</span>${['client','team','appt','busy'].map(k=>`<span><i class="sw" style="background:${K[k].c}"></i>${K[k].label}</span>`).join('')}<span><i class="sw" style="background:var(--now)"></i>How many free together</span></div><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-upload>Upload timetable</button><button class="btn" id="findBtn">Find a time</button></span></div>
   ${loose.length?`<div class="list" style="padding-bottom:12px"><section class="grp"><h3>Also on this day, no time or people set <small>${loose.length}</small></h3>${loose.map(card).join('')}</section></div>`:''}
   <main class="wrap" id="wrap">${g}</main>`;
   const w=$('#wrap'),hd=w.querySelector('.hd');
@@ -449,7 +458,7 @@ function drawItem(){
   if(s.kind==='client')body+=`<div class="row2">${f('fNx','Next follow-up date',s.nextDate,'date')}${f('fTl','Committed timeline',s.timeline)}</div>`+f('fRq','Client requirements',s.reqs,'area');
   if(s.kind==='appt')body+=f('fNo','Appointee details',s.notes,'area');
   if(s.kind==='followup')body+=f('fNo','Notes (phone, what to say)',s.notes,'area');
-  if(!free)body+=`<label class="fld">${s.kind==='team'?'Closure status':s.kind==='followup'?'Follow-up status':'Status'}<select id="fSt">${k.st.map(x=>`<option${x===s.status?' selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
+  if(k.st.length)body+=`<label class="fld">${s.kind==='team'?'Closure status':s.kind==='followup'?'Follow-up status':'Status'}<select id="fSt">${k.st.map(x=>`<option${x===s.status?' selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
   openSheet(`<h2 id="shT">${isNew?'New':'Edit'} ${k.label.toLowerCase()}</h2>
   ${heard?`<p class="heard">Heard: “${esc(heard)}”. Check it and save.</p>`:''}
   <div class="kinds" role="group" aria-label="Kind of entry">${Object.keys(K).map(x=>`<button type="button" data-k="${x}" style="--c:${K[x].c}" class="${x===s.kind?'on':''}">${K[x].label}</button>`).join('')}</div>
@@ -482,7 +491,7 @@ function warn(){
 }
 function save(){
   grab();const s=S;
-  if(s.kind!=='free'&&!s.title.trim())return $('#fW').textContent=`Add the ${K[s.kind].name.toLowerCase()}.`;
+  if(s.kind!=='free'&&s.kind!=='busy'&&!s.title.trim())return $('#fW').textContent=`Add the ${K[s.kind].name.toLowerCase()}.`;
   if(s.kind==='free'&&(!s.who.length||!isT(s.start)||!s.date))return $('#fW').textContent='Pick a day, a start time and whose free time it is.';
   if(isT(s.start)&&!isT(s.end))s.end=Math.min(s.start+60,1440);
   if(isT(s.start)&&s.end<=s.start)return $('#fW').textContent='The end time must be after the start time.';
@@ -584,6 +593,7 @@ $('#whoBtn').onclick=()=>{if(roster.length)openWho()};
 $('#addBtn').onclick=()=>{if(!me&&!local){openWho();return}openAdd();setTimeout(()=>{if(innerWidth>=900)$('#sayBox').focus()},250)};
 $('#view').addEventListener('click',e=>{
   const sp=e.target.closest('#speakBtn');if(sp){if(!me&&!local){openWho();return}openAdd();if(SR&&!rec)$('#micBtn').click();else setTimeout(()=>$('#sayBox').focus(),250);return}
+  const up=e.target.closest('[data-upload]');if(up){if(!me&&!local){openWho();return}$('#upFile').click();return}
   const j=e.target.closest('[data-jump]');if(j){const g=$('#g-'+j.dataset.jump);if(g)g.scrollIntoView({behavior:'smooth',block:'start'});return}
   const sg=e.target.closest('[data-seg]');if(sg){seg=sg.dataset.seg;render();return}
 },true);
@@ -729,10 +739,49 @@ const SHEETS=[
   {kind:'team',test:/concerned team|^team/,cols:[['title',/team/],['who',/attendee/],['date',/date/],['time',/time/],['agenda',/agenda|discussion/],['status',/status|closure/]]},
   {kind:'appt',test:/appointee|^name$/,cols:[['title',/^name$|^appointee$/],['notes',/appointee|detail/],['date',/date/],['time',/time/],['status',/status/]]},
 ];
+const DAYS=['mon','tue','wed','thu','fri','sat','sun'];
+const dayIdx=v=>{const t=nrm(v).replace(/[^a-z]/g,'');if(t.length<3)return -1;const i=DAYS.findIndex(d=>t.startsWith(d));if(i>=0)return i;const hi={somvar:0,mangalvar:1,budhvar:2,guruvar:3,shukravar:4,shanivar:5,ravivar:6};return hi[t]??-1};
+function timeRange(v){
+  if(v instanceof Date||typeof v==='number'){const a=cellTime(v);return isT(a)?[a,null]:null}
+  const t=nrm(v).replace(/\s+/g,' ');if(!t)return null;
+  const m=t.match(/(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*(?:-|–|—|to)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?/);
+  const tm=(h,mm,ap,ref)=>{h=+h;mm=+(mm||0);if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;if(!ap&&h<7)h+=12;if(!ap&&isT(ref)&&h*60+mm<=ref)h+=12;return h*60+mm};
+  if(m){const a=tm(m[1],m[2],m[3]||m[6]);const b=tm(m[4],m[5],m[6],a);return b>a&&b<=1440?[a,b]:null}
+  const one=t.match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?$/);if(one){const a=tm(one[1],one[2],one[3]);return a<1440?[a,null]:null}
+  return null;
+}
+// A weekly grid: days across the top and times down the side, or the other way round.
+function readTimetable(rows,sheet){
+  const out=[];
+  for(let i=0;i<Math.min(rows.length,15);i++){
+    const di=rows[i].map(dayIdx);const dayCols=di.map((d,j)=>d>=0?j:-1).filter(j=>j>=0);
+    if(dayCols.length>=3){ // days across, times down
+      const body=rows.slice(i+1).map(r=>({r,tr:timeRange(r[0])||timeRange(r[1])})).filter(x=>x.tr);
+      body.forEach((x,k)=>{if(x.tr[1]==null)x.tr=[x.tr[0],body[k+1]?body[k+1].tr[0]:x.tr[0]+60]});
+      for(const {r,tr} of body)for(const j of dayCols){const v=String(r[j]??'').trim();if(v&&!/^(-|–|free|break|lunch|—)$/i.test(v))out.push({day:di[j],start:tr[0],end:tr[1],title:v})}
+      return merge(out);
+    }
+    const tr=rows[i].map(timeRange);const tcols=tr.map((x,j)=>x?j:-1).filter(j=>j>=0);
+    if(tcols.length>=3){ // times across, days down
+      tcols.forEach((j,k)=>{if(tr[j][1]==null)tr[j]=[tr[j][0],tcols[k+1]!=null?tr[tcols[k+1]][0]:tr[j][0]+60]});
+      for(const r of rows.slice(i+1)){const d=dayIdx(r[0])>=0?dayIdx(r[0]):dayIdx(r[1]);if(d<0)continue;
+        for(const j of tcols){const v=String(r[j]??'').trim();if(v&&!/^(-|–|free|break|lunch|—)$/i.test(v))out.push({day:d,start:tr[j][0],end:tr[j][1],title:v})}}
+      return merge(out);
+    }
+  }
+  return out;
+}
+function merge(bl){ // join back-to-back periods of the same class
+  bl.sort((a,b)=>a.day-b.day||a.start-b.start);const res=[];
+  for(const b of bl){const l=res[res.length-1];if(l&&l.day===b.day&&l.title===b.title&&l.end===b.start)l.end=b.end;else res.push({...b})}
+  return res.filter(b=>b.end>b.start);
+}
+let tt=[];
 function readWorkbook(wb){
-  const entries=[];let skipped=0;
+  const entries=[];let skipped=0;tt=[];
   for(const name of wb.SheetNames){
     const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:''});
+    const tb=readTimetable(rows,name);if(tb.length>=2){tt.push(...tb);continue}
     let hi=-1,spec=null;
     for(let i=0;i<Math.min(rows.length,12)&&hi<0;i++){const cells=rows[i].map(nrm);for(const sp of SHEETS)if(cells.some(c=>sp.test.test(c))&&cells.filter(Boolean).length>=2){hi=i;spec=sp;break}}
     if(!spec)continue;
@@ -754,7 +803,7 @@ function readWorkbook(wb){
       entries.push(e);
     }
   }
-  return {entries,skipped};
+  return {entries,skipped,tt};
 }
 function fromAI(r){
   const hm=v=>{const m=String(v||'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null};
@@ -770,30 +819,65 @@ function fromAI(r){
 async function importFile(f){
   openSheet(`<h2 id="shT">Reading ${esc(f.name)}…</h2><p style="color:var(--soft)">This takes a few seconds.</p>`);
   try{
-    let entries=[],skipped=0;
+    let entries=[],skipped=0,blocks=[],ttPerson='';
     const isPdf=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name),isXl=/\.(xlsx|xls|xlsm|csv|ods)$/i.test(f.name);
     if(isXl){
       await loadScript(XLSX_URL);
       const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});
-      ({entries,skipped}=readWorkbook(wb));
-      if(!entries.length){
+      ({entries,skipped,tt:blocks}=readWorkbook(wb));
+      if(!entries.length&&!blocks.length){
         if(!ai||local)throw {msg:'Couldn’t find the Karyasuchi columns in this sheet (like “Follow Up Contacts”, “Client/Organisation”, “Concerned Team” or “Name”). Turn on smart-fill to read any layout.'};
         const text=wb.SheetNames.map(n=>'## Sheet: '+n+'\n'+XLSX.utils.sheet_to_csv(wb.Sheets[n])).join('\n\n');
-        entries=(await aiImport({text,name:f.name})).map(fromAI);
+        const r=await aiImport({text,name:f.name});entries=r.entries.map(fromAI);blocks=r.blocks;ttPerson=r.person;
       }
     }else if(isPdf){
       if(!ai||local)throw {msg:'Reading PDFs needs smart-fill (add ANTHROPIC_API_KEY in Vercel). Until then, upload the Excel version of the Karyasuchi.'};
       if(f.size>3e6)throw {msg:'This PDF is over 3 MB. Upload the Excel version instead.'};
-      entries=(await aiImport({pdf:await toB64(f),name:f.name})).map(fromAI);
+      const r=await aiImport({pdf:await toB64(f),name:f.name});entries=r.entries.map(fromAI);blocks=r.blocks;ttPerson=r.person;
     }else throw {msg:'Upload an Excel file (.xlsx, .xls, .csv) or a PDF.'};
-    showImport(entries,skipped,f.name);
+    if(blocks.length)showTimetable(blocks,f.name,ttPerson,entries,skipped);
+    else if(entries.length||skipped)showImport(entries,skipped,f.name);
+    else throw {msg:'Couldn’t find any schedule in this file. Try the Excel version, or a clearer PDF.'};
   }catch(e){
     openSheet(`<h2 id="shT">Couldn’t read that file</h2><p>${esc(e&&e.msg||'Something went wrong while reading it'+(e&&e.status?' (error '+e.status+')':'')+'. Try again, or upload the Excel version.')}</p><div class="foot"><button class="btn pri" id="fC">Close</button></div>`,()=>{$('#fC').onclick=closeSheet});
   }
 }
 async function aiImport(payload){
   const r=await api('/api/import',{method:'POST',body:JSON.stringify({...payload,today:keyOf(new Date()),team:roster.map(p=>p.name)})});
-  return Array.isArray(r.entries)?r.entries:[];
+  const hm=v=>{const m=String(v||'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null};
+  const blocks=(r.timetable&&Array.isArray(r.timetable.blocks)?r.timetable.blocks:[]).map(b=>({day:dayIdx(b.day),start:hm(b.start),end:hm(b.end),title:String(b.title||'Busy').slice(0,80)})).filter(b=>b.day>=0&&isT(b.start)&&isT(b.end)&&b.end>b.start);
+  return {entries:Array.isArray(r.entries)?r.entries:[],blocks,person:r.timetable?String(r.timetable.person||''):''};
+}
+// Weekly timetable -> busy (or free) blocks on the Who's free board for the coming weeks.
+function showTimetable(blocks,fname,guess,entries,skipped){
+  const st={who:matchPeople(guess||fname)[0]||me,mode:'busy',weeks:4};
+  const days=[...new Set(blocks.map(b=>b.day))].sort();
+  const draw=()=>{
+    const n=blocks.length*st.weeks;
+    openSheet(`<h2 id="shT">Timetable found</h2>
+    <p style="color:var(--soft);margin:-6px 0 10px">${blocks.length} slot${blocks.length>1?'s':''} a week, ${days.map(d=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][d]).join(', ')}, from ${esc(fname)}.</p>
+    <div class="tt">${days.map(d=>`<div><b>${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][d]}</b>${blocks.filter(b=>b.day===d).map(b=>`${fmt(b.start)}–${fmt(b.end)} ${esc(b.title)}`).join('<br>')}</div>`).join('')}</div>
+    <div class="fld">Whose timetable is it?<div class="chips">${roster.map(p=>`<button type="button" class="chip${st.who===p.id?' on':''}" style="--c:${p.color}" data-w="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div></div>
+    <div class="fld">These times are<div class="chips"><button type="button" class="chip${st.mode==='busy'?' on':''}" style="--c:#6d6a7e" data-m="busy">Busy (classes, work)</button><button type="button" class="chip${st.mode==='free'?' on':''}" style="--c:#2457c5" data-m="free">Free time</button></div></div>
+    <label class="fld">Put it on the board for<select id="ttW">${[1,2,4,8,12].map(w=>`<option value="${w}"${w===st.weeks?' selected':''}>${w===1?'This week':'The next '+w+' weeks'}</option>`).join('')}</select></label>
+    <div class="foot"><button class="btn" id="fC">Cancel</button><button class="btn pri" id="fOk"${st.who?'':' disabled'}>Add ${n} block${n>1?'s':''}</button></div>`,()=>{
+      $('#fC').onclick=closeSheet;
+      $('#shBody').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{st.who=b.dataset.w;draw()});
+      $('#shBody').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{st.mode=b.dataset.m;draw()});
+      $('#ttW').onchange=e=>{st.weeks=+e.target.value;draw()};
+      $('#fOk').onclick=async()=>{
+        const n0=new Date();n0.setHours(0,0,0,0);const mon=addDays(n0,-((n0.getDay()+6)%7)),tk=keyOf(n0),list=[];
+        for(let w=0;w<st.weeks;w++)for(const b of blocks){const d=keyOf(addDays(mon,b.day+7*w));if(d<tk)continue;
+          list.push({...blank(st.mode),id:('tt-'+st.who+'-'+d+'-'+b.start).replace(/[^A-Za-z0-9_-]/g,''),kind:st.mode,title:st.mode==='busy'?b.title:'',notes:st.mode==='free'?b.title:'',date:d,start:b.start,end:b.end,who:[st.who],status:'',by:me,at:Date.now()})}
+        $('#fOk').disabled=true;$('#fOk').textContent='Saving…';
+        for(const x of list){const i=items.findIndex(y=>y.id===x.id);i>=0?items[i]=x:items.push(x)}
+        if(!local&&list.length){busy++;try{await api('/api/item',{method:'POST',body:JSON.stringify({items:list})})}catch(e){fail(e)}finally{busy--}}
+        closeSheet();tab='day';ls.set('ks-tab',tab);render();toast(`Added ${list.length} ${st.mode} block${list.length>1?'s':''} for ${person(st.who)?.name||''}`);
+        if(entries&&entries.length)setTimeout(()=>showImport(entries,skipped,fname),600);
+      };
+    });
+  };
+  draw();
 }
 const FL={date:'date',start:'time',end:'end time',who:'people',agenda:'agenda',notes:'notes',lead:'lead',nextDate:'next follow-up',timeline:'timeline',reqs:'requirements',status:'status'};
 function showImport(entries,skipped,fname){
