@@ -1,7 +1,7 @@
 // GET /api/login -> team names for the login screen.
 // POST {person, pin, create?, teamCode?, circleCode?} -> {token} for that person.
 //   First time: create a 4-6 digit PIN (needs TEAM_CODE if set; Paras circle members also need CIRCLE_CODE).
-import { getRoster, getAuth, getAuthIds, setAuth, failCount } from '../lib/store.mjs';
+import { getRoster, getAuth, getAuthIds, setAuth, failCount, lockLeft } from '../lib/store.mjs';
 import { hashPin, pinMatches, makeToken } from '../lib/auth.mjs';
 import { body } from '../lib/http.mjs';
 
@@ -35,8 +35,12 @@ export default async function handler(req, res) {
       await setAuth(me.id, { ...hashPin(pin), ver });
       return res.status(200).json({ token: await makeToken(me.id, ver), person: me.id });
     }
-    if ((await failCount(me.id)) >= 5) return res.status(429).json({ error: 'locked', minutes: 15 });
-    if (!pinMatches(pin, a)) { const n = await failCount(me.id, true); return res.status(401).json({ error: 'wrong_pin', left: Math.max(0, 5 - n) }); }
+    if ((await failCount(me.id)) >= 5) return res.status(429).json({ error: 'locked', wait: Math.max(1, await lockLeft(me.id)) });
+    if (!pinMatches(pin, a)) {
+      const n = await failCount(me.id, true);
+      if (n >= 5) return res.status(429).json({ error: 'locked', wait: Math.max(1, await lockLeft(me.id)) });
+      return res.status(401).json({ error: 'wrong_pin', left: 5 - n });
+    }
     await failCount(me.id, 'clear');
     res.status(200).json({ token: await makeToken(me.id, a.ver), person: me.id });
   } catch (e) {

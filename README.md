@@ -33,7 +33,7 @@ Everyone signs in with **their own PIN** (4–6 numbers), so the board always kn
 - Private by default: **follow-ups, client meetings and appointments**. Team meetings are open to all. Any circle member can switch the 🔒 **Private to the Paras circle** box on or off for each entry.
 - People added to a private entry can see it.
 - Only the circle can change the team, mark entries private, or reset someone's PIN (avatar → **Team & access**).
-- After 5 wrong PINs, that person is paused for 15 minutes.
+- After 5 wrong PINs, that person waits **2 minutes** (a countdown shows on the sign-in screen).
 
 Setup in Vercel → Settings → Environment Variables (then redeploy):
 - `TEAM_CODE`: needed by anyone creating their PIN for the first time.

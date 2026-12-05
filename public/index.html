@@ -342,8 +342,13 @@ async function renderLogin(v){
     ${create&&L.needCircle?`<input id="ccI" class="sel" type="password" autocomplete="off" placeholder="Paras circle code" aria-label="Paras circle code"><small style="color:var(--soft)">${esc(P.name)} is in the Paras circle, which needs the circle code.</small>`:''}
     <p class="m" id="logMsg" style="color:#e0391b;min-height:1em;margin:0">${esc(L.msg)}</p>
     <button class="btn pri" style="min-height:52px;font-size:17px">${create?'Create PIN and sign in':'Sign in'}</button>
-  </form>${create?'':`<p class="m" style="color:var(--soft);margin-top:14px">Forgot it? Ask Aanya or Sreemoyee to reset your PIN.</p>`}</section>`;
+  </form>${create?'':`<p class="m" style="color:var(--soft);margin-top:14px">Forgot it? Ask Aanya or Sreemoyee to reset your PIN. After 5 wrong tries there’s a 2-minute pause.</p>`}</section>`;
   $('#pinI').focus();
+  clearInterval(L.tick);
+  const lockTick=()=>{const left=Math.ceil(((L.until||0)-Date.now())/1000),btn=$('#logF button'),msg=$('#logMsg');if(!btn)return clearInterval(L.tick);
+    if(left>0){btn.disabled=true;msg.textContent=`Too many wrong PINs. Try again in ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}. Forgot it? Ask Aanya or Sreemoyee to reset it.`}
+    else if(L.until){L.until=0;btn.disabled=false;msg.textContent='You can try again now.';clearInterval(L.tick)}};
+  if(L.until&&L.until>Date.now()){lockTick();L.tick=setInterval(lockTick,1000)}
   $('#logF').onsubmit=async e=>{
     e.preventDefault();const pin=$('#pinI').value.trim();
     if(!/^\d{4,6}$/.test(pin)){$('#logMsg').textContent='Use 4 to 6 numbers.';return}
@@ -352,7 +357,8 @@ async function renderLogin(v){
     const btn=$('#logF button');btn.disabled=true;
     try{const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
       if(r.ok){tok=j.token;ls.set('ks-tok',tok);me=j.person;needLogin=false;loaded=false;L={people:null,pick:null,teamCode:false,needCircle:false,msg:''};render();pull();return}
-      const m={wrong_pin:`Wrong PIN. ${j.left} tr${j.left===1?'y':'ies'} left before a 15-minute pause.`,locked:'Too many wrong tries. Wait 15 minutes, or ask Aanya or Sreemoyee to reset your PIN.',team_code:'That team code isn’t right.',circle_code:'That circle code isn’t right.',circle_code_missing:'The Paras circle code isn’t set up yet (CIRCLE_CODE in Vercel).',pin_format:'Use 4 to 6 numbers.',no_pin:''};
+      const m={wrong_pin:`Wrong PIN. ${j.left} tr${j.left===1?'y':'ies'} left before a 2-minute pause.`,locked:'',team_code:'That team code isn’t right.',circle_code:'That circle code isn’t right.',circle_code_missing:'The Paras circle code isn’t set up yet (CIRCLE_CODE in Vercel).',pin_format:'Use 4 to 6 numbers.',no_pin:''};
+      if(j.error==='locked'){L.until=Date.now()+(j.wait||120)*1000}
       if(j.error==='circle_code'){L.needCircle=true}
       if(j.error==='no_pin'){P.hasPin=false}
       L.msg=j.error==='circle_code'&&!body.circleCode?'':(m[j.error]??'Couldn’t sign in. Try again.');
