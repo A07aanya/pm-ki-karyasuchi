@@ -50,6 +50,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 <header class="top">
   <div><h1>PM ki Karyasuchi</h1><p class="sub" id="sub">Paras Mani’s schedule, shared by the team</p></div>
   <div class="hr"><label class="me">I am <select id="meSel" aria-label="Who are you"></select></label>
+  <button class="btn ic" id="bellBtn" aria-label="Turn on notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span>Alerts</span></button>
   <button class="btn ic" id="themeBtn" aria-label="Switch theme"></button></div>
 </header>
 <p class="note" id="note"></p>
@@ -162,6 +163,22 @@ details.grp summary{cursor:pointer;color:var(--soft);font-weight:600;min-height:
 .win b{font-family:"Baloo 2",Mukta,sans-serif;font-size:18px;white-space:nowrap}.win small{color:var(--soft);display:block}
 .team input{margin-bottom:8px}
 </style>
+<style>
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:15;min-height:58px;padding:0 22px 0 18px;border-radius:29px;border:0;background:var(--ink);color:var(--bg);font-weight:700;font-size:16px;display:flex;align-items:center;gap:10px;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.18),0 10px 24px -6px rgba(25,23,38,.45),0 24px 48px -16px rgba(25,23,38,.35);transition:transform .15s}
+.fab:active{transform:scale(.96)}.fab svg{width:22px;height:22px}
+.btn.ic.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;z-index:30;max-width:min(92vw,520px);padding:12px 18px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:500;box-shadow:var(--sh);transition:opacity .2s,transform .2s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.imp{display:grid;gap:2px;margin-bottom:14px}
+.imp label{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.imp input{width:22px;height:22px;margin-top:2px;accent-color:var(--now)}
+.imp b{font-weight:600}.imp small{display:block;color:var(--soft);font-size:14px}
+.imp h3{font-family:"Baloo 2",Mukta,sans-serif;font-size:18px;margin:10px 0 2px}
+.list{padding-bottom:96px}
+</style>
+<button class="fab" id="upBtn" aria-label="Upload an Excel or PDF to update the schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Upload file</button>
+<input type="file" id="upFile" accept=".xlsx,.xls,.xlsm,.csv,.ods,.pdf,application/pdf" hidden>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="scrim" id="scrim"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div id="shBody"></div></section>
 
@@ -324,11 +341,13 @@ function fail(e){if(e&&e.code==='code')return;note('That change didn’t save. C
 async function pull(){
   if(local||busy)return;
   try{const d=await api('/api/data');ai=!!d.ai;needCode=false;
-    if(d.rev!==rev||!loaded){rev=d.rev;roster=d.roster||[];items=d.items||[];loaded=true;if($('#note').textContent.startsWith('Can’t reach')||$('#note').textContent.startsWith('That change'))note('');if(!S){keepScroll=$('#wrap')?.scrollTop||keepScroll;render()}}
+    if(d.rev!==rev||!loaded){if(loaded)announce(items,d.items||[]);rev=d.rev;roster=d.roster||[];items=d.items||[];loaded=true;if($('#note').textContent.startsWith('Can’t reach')||$('#note').textContent.startsWith('That change'))note('');if(!S){keepScroll=$('#wrap')?.scrollTop||keepScroll;render()}}
   }catch(e){if(e&&e.code==='code')return;if(location.protocol==='file:'){local=true;loaded=true;render();return}
     if(e&&e.reason==='no_database')note('Setup needed: no database is connected. In Vercel, open the project → Storage → connect Upstash for Redis, then Redeploy.');
     else if(e&&e.reason==='database_error')note('The database is connected but not answering. In Vercel, check Storage, then Redeploy. ('+(e.detail||'')+')');
-    else note('Can’t reach the board right now. It will update as soon as you’re back online.');}
+    else if(e&&e.status===404)note('Setup problem: the server part isn’t running (error 404). In Vercel → Settings → General, set Framework Preset to “Other” and Root Directory to empty, then Redeploy.');
+    else if(e&&e.status)note('The server sent error '+e.status+(e.reason?' ('+e.reason+')':'')+'. Open /api/health on this site and send Andy what it says.');
+    else note('Can’t reach the board right now. Check your internet; it will update as soon as you’re back online.');}
 }
 
 /* ---------- entry sheet ---------- */
@@ -528,6 +547,201 @@ $('#view').addEventListener('click',e=>{
 $('#view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b=e.target.closest('.blk,.card');if(b&&!e.target.closest('[data-st]')){const s=items.find(x=>x.id===b.dataset.id);if(s)openItem(s)}});
 setInterval(()=>{if(tab==='day'&&day===keyOf(new Date())&&!S){keepScroll=$('#wrap')?.scrollTop||0;render()}},60000);
 render();
+
+/* ---------- toasts ---------- */
+let toastT=0;
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),4200)}
+function announce(oldList,newList){
+  const old=new Map(oldList.map(x=>[x.id,x]));
+  const ch=newList.filter(x=>x.by&&x.by!==me&&(!old.has(x.id)||old.get(x.id).at!==x.at));
+  if(!ch.length)return;
+  const x=ch[0],who=person(x.by)?.name||'Someone',verb=old.has(x.id)?'updated':'added';
+  toast(`${who} ${verb} ${x.title||K[x.kind]?.label||'an entry'}${ch.length>1?` and ${ch.length-1} more`:''}`);
+}
+
+/* ---------- notifications ---------- */
+const canPush='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&location.protocol!=='file:';
+let swReg=null;
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('/sw.js').then(r=>{swReg=r;paintBell()}).catch(()=>{});
+const pushOn=()=>canPush&&Notification.permission==='granted'&&ls.get('ks-push')==='1';
+function paintBell(){const b=$('#bellBtn'),on=pushOn();b.classList.toggle('on',on);b.setAttribute('aria-label',on?'Notifications are on':'Turn on notifications');b.querySelector('span').textContent=on?'Alerts on':'Alerts'}
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+async function turnOnPush(){
+  const m=$('#pushMsg');
+  try{
+    if(Notification.permission!=='granted'){const p=await Notification.requestPermission();if(p!=='granted'){m.textContent='Notifications are blocked. Allow them for this site in your browser settings, then try again.';return}}
+    const reg=swReg||await navigator.serviceWorker.ready;
+    const {publicKey}=await api('/api/push');
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(publicKey)});
+    await api('/api/push',{method:'POST',body:JSON.stringify({sub:sub.toJSON(),person:me,test:true})});
+    ls.set('ks-push','1');paintBell();closeSheet();toast('Notifications are on. You should get a test one now.');
+  }catch(e){m.textContent='Couldn’t turn them on'+(e&&e.status?' (error '+e.status+')':'')+'. Try again in a moment.'}
+}
+async function turnOffPush(){
+  try{const reg=swReg||await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub){await api('/api/push',{method:'DELETE',body:JSON.stringify({endpoint:sub.endpoint})}).catch(()=>{});await sub.unsubscribe()}}catch(e){}
+  ls.set('ks-push','0');paintBell();closeSheet();toast('Notifications are off on this phone.');
+}
+$('#bellBtn').onclick=()=>{
+  if(!me&&!local){note('Pick your name first, so notifications reach the right person.');return}
+  const list=`<ul style="margin:0 0 14px;padding-left:20px;color:var(--soft)"><li>Someone adds you to a meeting or appointment</li><li>A meeting you’re in is moved</li><li>Someone imports a schedule file</li><li>Your plan for the day, every morning at 8 am</li><li>15 minutes before your meetings, while the board is open</li></ul>`;
+  if(!canPush){openSheet(`<h2 id="shT">Notifications</h2>${isIOS&&!standalone?`<p>On iPhone, notifications work once the board is on your Home Screen:</p><ol style="padding-left:20px"><li>Tap the <b>Share</b> button in Safari</li><li>Choose <b>Add to Home Screen</b></li><li>Open the board from the new icon and tap <b>Alerts</b> again</li></ol>`:'<p>This browser can’t show notifications. Try Chrome, or add the board to your Home Screen.</p>'}<div class="foot"><button class="btn pri" id="fC">OK</button></div>`,()=>{$('#fC').onclick=closeSheet});return}
+  if(pushOn()){openSheet(`<h2 id="shT">Notifications are on</h2><p style="color:var(--soft)">This phone gets alerts for ${esc(person(me)?.name||'you')} when:</p>${list}<div class="foot"><button class="btn" id="pOff">Turn off</button><button class="btn pri" id="fC">Done</button></div>`,()=>{$('#fC').onclick=closeSheet;$('#pOff').onclick=turnOffPush});return}
+  openSheet(`<h2 id="shT">Get notified</h2><p style="color:var(--soft)">Get an alert on this phone when:</p>${list}<p class="m" id="pushMsg" style="color:var(--now);min-height:1em"></p><div class="foot"><button class="btn" id="fC">Not now</button><button class="btn pri" id="pOn">Turn on notifications</button></div>`,()=>{$('#fC').onclick=closeSheet;$('#pOn').onclick=turnOnPush});
+};
+paintBell();
+// 15-minute reminders for my meetings while the board is open
+function remindTick(){
+  if(!me)return;const n=new Date(),t=keyOf(n),m=n.getHours()*60+n.getMinutes();
+  for(const x of items){
+    if(x.kind==='free'||x.date!==t||!isT(x.start)||!(x.who||[]).includes(me)||CLOSED.has(x.status))continue;
+    const left=x.start-m;if(left<=0||left>15)continue;
+    const key='ks-r-'+x.id+'-'+x.date+'-'+x.start;if(ls.get(key))continue;ls.set(key,'1');
+    const title=`In ${left} min: ${x.title||K[x.kind].label}`,body=`${fmt(x.start)}${names((x.who||[]).filter(w=>w!==me)).length?' with '+names((x.who||[]).filter(w=>w!==me)).join(', '):''}`;
+    toast(title);
+    if(canPush&&Notification.permission==='granted'&&swReg)swReg.showNotification(title,{body,tag:'r-'+x.id,icon:'/icon-192.png'}).catch(()=>{});
+  }
+}
+setInterval(remindTick,30000);
+
+/* ---------- upload Excel / PDF ---------- */
+const XLSX_URL='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+const loadScript=src=>new Promise((ok,no)=>{if(window.XLSX)return ok();const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>no({msg:'Couldn’t load the spreadsheet reader. Check your internet and try again.'});document.head.appendChild(sc)});
+$('#upBtn').onclick=()=>{if(!me&&!local){note('Pick your name first, so the team knows who imported it.');return}$('#upFile').click()};
+$('#upFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)};
+const toB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(f)});
+const nrm=t=>String(t??'').toLowerCase().replace(/\s+/g,' ').trim();
+function cellDate(v){
+  if(v instanceof Date&&!isNaN(v))return keyOf(new Date(v.getFullYear(),v.getMonth(),v.getDate()+(v.getHours()>=12?0:0)));
+  if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`}
+  const t=nrm(v);if(!t)return '';
+  let m=t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/);if(m){let y=+m[3];if(y<100)y+=2000;return keyOf(new Date(y,+m[2]-1,+m[1]))}
+  m=t.match(/(\d{1,2})(?:st|nd|rd|th)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(\d{4})?/);
+  if(m){const y=m[3]?+m[3]:new Date().getFullYear();return keyOf(new Date(y,MON.indexOf(m[2]),+m[1]))}
+  m=t.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return `${m[1]}-${m[2]}-${m[3]}`;
+  return '';
+}
+function cellTime(v){
+  if(v instanceof Date&&!isNaN(v))return v.getHours()*60+v.getMinutes();
+  if(typeof v==='number'&&v>=0&&v<1)return Math.round(v*1440/5)*5;
+  const t=nrm(v);if(!t)return null;
+  const m=t.match(/(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?/);if(!m)return null;
+  let h=+m[1];const mm=+(m[2]||0);if(m[3]==='pm'&&h<12)h+=12;if(m[3]==='am'&&h===12)h=0;if(!m[3]&&h<8)h+=12;
+  return h<24?h*60+mm:null;
+}
+function mapStatus(kind,v){
+  const t=nrm(v);if(!t)return {};
+  const l=K[kind].st,hit=l.find(x=>x.toLowerCase()===t);if(hit)return {status:hit};
+  if(/done|complete|closed|finish|ho gaya|hogaya/.test(t))return {status:l.includes('Done')?'Done':l.includes('Closed')?'Closed':l[l.length-1]};
+  if(/cancel/.test(t)&&l.includes('Cancelled'))return {status:'Cancelled'};
+  if(/confirm|fixed|scheduled/.test(t))return {status:l.includes('Confirmed')?'Confirmed':l.includes('Scheduled')?'Scheduled':l[0]};
+  if(/call(ed)?\b/.test(t)&&kind==='followup')return {status:'Called'};
+  if(/wait|pending reply|no response/.test(t)&&kind==='followup')return {status:'Waiting'};
+  return {statusNote:String(v).trim()};
+}
+const SHEETS=[
+  {kind:'followup',test:/follow ?up contact/,cols:[['title',/follow ?up contact|contact/],['date',/date/],['status',/status/]]},
+  {kind:'client',test:/client|organi[sz]ation/,cols:[['title',/client|organi/],['agenda',/agenda/],['lead',/lead/],['nextDate',/next/],['date',/date/],['who',/attendee/],['status',/status/],['timeline',/timeline/],['reqs',/requirement/],['time',/time/]]},
+  {kind:'team',test:/concerned team|^team/,cols:[['title',/team/],['who',/attendee/],['date',/date/],['time',/time/],['agenda',/agenda|discussion/],['status',/status|closure/]]},
+  {kind:'appt',test:/appointee|^name$/,cols:[['title',/^name$|^appointee$/],['notes',/appointee|detail/],['date',/date/],['time',/time/],['status',/status/]]},
+];
+function readWorkbook(wb){
+  const entries=[];let skipped=0;
+  for(const name of wb.SheetNames){
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:''});
+    let hi=-1,spec=null;
+    for(let i=0;i<Math.min(rows.length,12)&&hi<0;i++){const cells=rows[i].map(nrm);for(const sp of SHEETS)if(cells.some(c=>sp.test.test(c))&&cells.filter(Boolean).length>=2){hi=i;spec=sp;break}}
+    if(!spec)continue;
+    const head=rows[hi].map(nrm),col={},used=new Set();
+    for(const [key,re] of spec.cols){const i=head.findIndex((h,j)=>h&&!used.has(j)&&re.test(h));if(i>=0){col[key]=i;used.add(i)}}
+    if(spec.kind==='appt'&&col.title===undefined){const i=head.findIndex(h=>/name/.test(h));if(i>=0)col.title=i}
+    for(const r of rows.slice(hi+1)){
+      const g=k=>col[k]===undefined?'':r[col[k]];
+      const title=String(g('title')).trim();
+      if(!title){if(r.some(c=>String(c).trim()))skipped++;continue}
+      const e={kind:spec.kind,title};
+      const d=cellDate(g('date'));if(d)e.date=d;
+      const tm=cellTime(g('time'));if(isT(tm)){e.start=tm;e.end=tm+60}
+      if(g('who'))e.who=matchPeople(String(g('who')));
+      for(const k of ['agenda','lead','timeline','reqs','notes'])if(String(g(k)).trim())e[k]=String(g(k)).trim();
+      const nd=cellDate(g('nextDate'));if(nd)e.nextDate=nd;
+      const st=mapStatus(spec.kind,g('status'));if(st.status)e.status=st.status;if(st.statusNote)e.notes=[e.notes,'Status: '+st.statusNote].filter(Boolean).join(' · ');
+      if(spec.kind==='appt'&&!e.who){const pm=roster.find(p=>/paras/i.test(p.name));if(pm)e.who=[pm.id]}
+      entries.push(e);
+    }
+  }
+  return {entries,skipped};
+}
+function fromAI(r){
+  const hm=v=>{const m=String(v||'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null};
+  const dk=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):'';
+  const kind=K[r&&r.kind]?r.kind:'appt',e={kind,title:String(r.title||'').trim().slice(0,160)};
+  if(dk(r.date))e.date=dk(r.date);const st=hm(r.start);if(isT(st)){e.start=st;e.end=hm(r.end)??st+60}
+  if(Array.isArray(r.who)&&r.who.length)e.who=matchPeople(r.who.join(' , '));
+  for(const [k,src] of [['agenda','agenda'],['notes','notes'],['lead','lead'],['timeline','timeline'],['reqs','requirements']])if(String(r[src]||'').trim())e[k]=String(r[src]).trim();
+  if(dk(r.nextDate))e.nextDate=dk(r.nextDate);
+  if(K[kind].st.includes(r.status))e.status=r.status;
+  return e;
+}
+async function importFile(f){
+  openSheet(`<h2 id="shT">Reading ${esc(f.name)}…</h2><p style="color:var(--soft)">This takes a few seconds.</p>`);
+  try{
+    let entries=[],skipped=0;
+    const isPdf=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name),isXl=/\.(xlsx|xls|xlsm|csv|ods)$/i.test(f.name);
+    if(isXl){
+      await loadScript(XLSX_URL);
+      const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});
+      ({entries,skipped}=readWorkbook(wb));
+      if(!entries.length){
+        if(!ai||local)throw {msg:'Couldn’t find the Karyasuchi columns in this sheet (like “Follow Up Contacts”, “Client/Organisation”, “Concerned Team” or “Name”). Turn on smart-fill to read any layout.'};
+        const text=wb.SheetNames.map(n=>'## Sheet: '+n+'\n'+XLSX.utils.sheet_to_csv(wb.Sheets[n])).join('\n\n');
+        entries=(await aiImport({text,name:f.name})).map(fromAI);
+      }
+    }else if(isPdf){
+      if(!ai||local)throw {msg:'Reading PDFs needs smart-fill (add ANTHROPIC_API_KEY in Vercel). Until then, upload the Excel version of the Karyasuchi.'};
+      if(f.size>3e6)throw {msg:'This PDF is over 3 MB. Upload the Excel version instead.'};
+      entries=(await aiImport({pdf:await toB64(f),name:f.name})).map(fromAI);
+    }else throw {msg:'Upload an Excel file (.xlsx, .xls, .csv) or a PDF.'};
+    showImport(entries,skipped,f.name);
+  }catch(e){
+    openSheet(`<h2 id="shT">Couldn’t read that file</h2><p>${esc(e&&e.msg||'Something went wrong while reading it'+(e&&e.status?' (error '+e.status+')':'')+'. Try again, or upload the Excel version.')}</p><div class="foot"><button class="btn pri" id="fC">Close</button></div>`,()=>{$('#fC').onclick=closeSheet});
+  }
+}
+async function aiImport(payload){
+  const r=await api('/api/import',{method:'POST',body:JSON.stringify({...payload,today:keyOf(new Date()),team:roster.map(p=>p.name)})});
+  return Array.isArray(r.entries)?r.entries:[];
+}
+const FL={date:'date',start:'time',end:'end time',who:'people',agenda:'agenda',notes:'notes',lead:'lead',nextDate:'next follow-up',timeline:'timeline',reqs:'requirements',status:'status'};
+function showImport(entries,skipped,fname){
+  const plan=[];let same=0;
+  for(const e of entries){
+    const cands=items.filter(x=>x.kind===e.kind&&nrm(x.title)===nrm(e.title));
+    const ex=cands.find(x=>e.date&&x.date===e.date)||cands[0];
+    if(!ex){plan.push({type:'new',item:{...blank(e.kind),...e,who:e.who||[],date:e.date||'',id:uid(),by:me}});continue}
+    const ch={};
+    for(const k of Object.keys(FL)){if(e[k]===undefined||e[k]===null||e[k]==='')continue;if(k==='who'){if(!e.who.length||e.who.slice().sort().join()===(ex.who||[]).slice().sort().join())continue}else if(e[k]===ex[k])continue;ch[k]=e[k]}
+    if(Object.keys(ch).length)plan.push({type:'upd',item:{...ex,...ch,by:me},ch:Object.keys(ch)});else same++;
+  }
+  const row=(p,i)=>{const it=p.item,k=K[it.kind];return `<label><input type="checkbox" data-i="${i}" checked><span><b>${esc(it.title||k.label)}</b><small>${esc(k.label)}${it.date?' · '+esc(dShort(it.date)):''}${isT(it.start)?' · '+fmt(it.start):''}${p.type==='upd'?' · changes: '+esc(p.ch.map(c=>FL[c]).join(', ')):''}</small></span></label>`};
+  const news=plan.map((p,i)=>[p,i]).filter(([p])=>p.type==='new'),upds=plan.map((p,i)=>[p,i]).filter(([p])=>p.type==='upd');
+  openSheet(`<h2 id="shT">Update from ${esc(fname)}</h2>
+  <p style="color:var(--soft);margin:-6px 0 8px">${news.length} new · ${upds.length} changed · ${same} already up to date${skipped?` · ${skipped} row${skipped>1?'s':''} skipped (no name)`:''}</p>
+  ${plan.length?`<div class="imp">${news.length?`<h3>New</h3>${news.map(([p,i])=>row(p,i)).join('')}`:''}${upds.length?`<h3>Changed</h3>${upds.map(([p,i])=>row(p,i)).join('')}`:''}</div>`:'<p>Everything in this file is already on the board.</p>'}
+  <div class="foot"><button class="btn" id="fC">Cancel</button>${plan.length?`<button class="btn pri" id="fOk">Update ${plan.length} entr${plan.length===1?'y':'ies'}</button>`:''}</div>`,()=>{
+    $('#fC').onclick=closeSheet;
+    const ok=$('#fOk');if(!ok)return;
+    const sync=()=>{const n=$('#shBody').querySelectorAll('.imp input:checked').length;ok.textContent=`Update ${n} entr${n===1?'y':'ies'}`;ok.disabled=!n};
+    $('#shBody').querySelectorAll('.imp input').forEach(c=>c.onchange=sync);
+    ok.onclick=async()=>{
+      const pick=[...$('#shBody').querySelectorAll('.imp input:checked')].map(c=>plan[+c.dataset.i].item).map(x=>({...x,at:Date.now()}));
+      ok.disabled=true;ok.textContent='Saving…';
+      for(const x of pick){const i=items.findIndex(y=>y.id===x.id);i>=0?items[i]=x:items.push(x)}
+      if(!local){busy++;try{await api('/api/item',{method:'POST',body:JSON.stringify({items:pick})})}catch(e){fail(e)}finally{busy--}}
+      closeSheet();render();toast(`Updated ${pick.length} entr${pick.length===1?'y':'ies'} from ${fname}`);
+    };
+  });
+}
 
 /* ---------- connect: poll the board; changes show for everyone within seconds ---------- */
 pull();

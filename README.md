@@ -24,6 +24,27 @@ It starts with the team (Andy, Paras Mani, Aanya, Sreemoyee, Arti Kabra, Deep) a
 
 To use your own domain, add it under **Settings → Domains**.
 
+## Upload a file
+
+Tap **Upload file** (bottom right) and pick the Karyasuchi Excel (.xlsx, .xls or .csv) or a PDF. The board shows what's new and what changed. Untick anything you don't want, then tap **Update**.
+
+- **Excel files in the Karyasuchi layout** are read on the phone itself, so they don't need smart-fill. The page recognises the "Follow Up Contacts", "Client/Organisation", "Concerned Team" and "Name / Appointee Details" sheets.
+- **PDFs and other layouts** are read by Claude, so they need `ANTHROPIC_API_KEY`.
+
+## Notifications
+
+Tap **Alerts** (the bell) on each phone and allow notifications. People then get an alert when:
+- someone adds them to a meeting, or a meeting they're in is moved
+- someone imports a file
+- it's 8 am, with their plan for the day (Vercel Cron, set up in `vercel.json`)
+- a meeting of theirs starts in 15 minutes, while the board is open
+
+No setup is needed: the notification keys are created and stored in the database automatically. **On iPhone**, add the board to the Home Screen first (Safari → Share → Add to Home Screen), then tap Alerts from there.
+
+## Something not working?
+
+Open `your-site.vercel.app/api/health`. It shows whether the database, team code and smart-fill are found. Any problem also shows as an orange message at the top of the board.
+
 ## Run it on your computer
 
 ```
