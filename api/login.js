@@ -5,7 +5,9 @@ import { getRoster, getAuth, getAuthIds, setAuth, failCount } from '../lib/store
 import { hashPin, pinMatches, makeToken } from '../lib/auth.mjs';
 import { body } from '../lib/http.mjs';
 
-const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+// codes are compared without case, spaces or quote marks around them
+const norm = (v) => String(v || '').trim().replace(/^["'`]+|["'`]+$/g, '').trim().toLowerCase();
+const same = (a, b) => norm(a) !== '' && norm(a) === norm(b);
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');

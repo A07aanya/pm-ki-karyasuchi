@@ -355,7 +355,11 @@ async function renderLogin(v){
       const m={wrong_pin:`Wrong PIN. ${j.left} tr${j.left===1?'y':'ies'} left before a 15-minute pause.`,locked:'Too many wrong tries. Wait 15 minutes, or ask Aanya or Sreemoyee to reset your PIN.',team_code:'That team code isn’t right.',circle_code:'That circle code isn’t right.',circle_code_missing:'The Paras circle code isn’t set up yet (CIRCLE_CODE in Vercel).',pin_format:'Use 4 to 6 numbers.',no_pin:''};
       if(j.error==='circle_code'){L.needCircle=true}
       if(j.error==='no_pin'){P.hasPin=false}
-      L.msg=j.error==='circle_code'&&!body.circleCode?'':(m[j.error]??'Couldn’t sign in. Try again.');renderLogin(v);
+      L.msg=j.error==='circle_code'&&!body.circleCode?'':(m[j.error]??'Couldn’t sign in. Try again.');
+      const keep={pin,pin2:$('#pin2')?.value||'',tc:j.error==='team_code'?'':(body.teamCode||''),cc:j.error==='circle_code'?'':(body.circleCode||'')};
+      await renderLogin(v);
+      if($('#pinI'))$('#pinI').value=keep.pin;if($('#pin2'))$('#pin2').value=keep.pin2;if($('#tcI'))$('#tcI').value=keep.tc;if($('#ccI'))$('#ccI').value=keep.cc;
+      const bad=j.error==='team_code'?$('#tcI'):j.error==='circle_code'?$('#ccI'):j.error==='wrong_pin'?$('#pinI'):null;if(bad){bad.value='';bad.focus()}
     }catch(x){btn.disabled=false;$('#logMsg').textContent='Couldn’t reach the board. Check your internet.'}
   };
 }
