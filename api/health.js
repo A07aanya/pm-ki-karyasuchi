@@ -8,6 +8,7 @@ export default function handler(req, res) {
     ok: true,
     database: storeKind,              // upstash | redis | none | file
     teamCode: Boolean(process.env.TEAM_CODE),
+    circleCode: Boolean(process.env.CIRCLE_CODE),
     smartFill: Boolean(process.env.ANTHROPIC_API_KEY),
     reminderKey: Boolean(process.env.CRON_SECRET),
     whatsapp: waEnabled(),

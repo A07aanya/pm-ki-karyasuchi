@@ -23,6 +23,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+body.out .nav,body.out .fab,body.out #bellBtn,body.out #whoBtn{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Mukta,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.disp{font-family:"Baloo 2",Mukta,sans-serif;letter-spacing:-.01em}
 button,select,input,textarea{font:inherit;color:inherit}
@@ -177,6 +178,19 @@ details.grp summary{cursor:pointer;color:var(--soft);font-weight:600;min-height:
 .tile i{grid-row:span 2;width:36px;height:36px;border-radius:11px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:20px}
 .tile b{font-weight:600;line-height:1.2}.tile small{color:var(--soft);font-size:13px;line-height:1.2}
 .tile.wide{grid-column:1/-1}
+.lockrow{display:grid;grid-template-columns:auto auto 1fr;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--panel);margin:0 0 14px;cursor:pointer}
+.lockrow input{width:22px;height:22px;accent-color:var(--ink)}.lockrow svg{width:20px;height:20px;display:block}
+.lockrow b{display:block;font-weight:600}.lockrow small{display:block;color:var(--soft);font-size:13px;line-height:1.3}
+.lockrow.on{border-color:var(--ink)}
+p.lockrow{grid-template-columns:auto 1fr}
+.lk svg{width:15px;height:15px;vertical-align:-2px;margin-right:5px;color:var(--soft)}
+.blk.lockd{background:repeating-linear-gradient(135deg,#6d6a7e 0 6px,#77748a 6px 12px);color:#fff;cursor:default;left:4px}
+.blk.lockd b svg{width:12px;height:12px;vertical-align:-1px}
+.trow{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;margin-bottom:8px}
+.trow>input{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 12px;font-size:16px;color:var(--ink)}
+.cc{display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600;white-space:nowrap}.cc input{width:20px;height:20px;accent-color:var(--ink)}
+.btn.sm{min-height:38px;padding:0 10px;font-size:13px}.np{color:var(--soft);font-size:12px;white-space:nowrap}
+@media(max-width:430px){.trow{grid-template-columns:1fr auto}.trow>.btn,.trow>.np{grid-column:1/-1;justify-self:start}}
 .sheet h2{font-size:24px;margin:0 0 12px;font-weight:700}
 .heard{font-size:14px;color:var(--soft);margin:-6px 0 12px;padding:8px 12px;border-left:3px solid var(--now);background:var(--panel);border-radius:0 10px 10px 0}
 .fld{display:grid;gap:6px;margin-bottom:14px;font-size:14px;color:var(--soft);font-weight:500}
@@ -262,10 +276,10 @@ const isT=v=>typeof v==='number';
 const nrm=t=>String(t??'').toLowerCase().replace(/\s+/g,' ').trim();
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
-let local=false,loaded=false,ai=false,needCode=false,rev=-1,busy=0,code=ls.get('ks-code')||'';
+let local=false,loaded=false,ai=false,needLogin=false,rev=-1,busy=0,tok=ls.get('ks-tok')||'',circle=false;
 let roster=[],items=[];
 const today=new Date();today.setHours(0,0,0,0);
-let day=keyOf(today),me=ls.get('ks-me')||'',tab=ls.get('ks-tab')||'today',scrolled=false,seg='all',q='';
+let day=keyOf(today),me='',tab=ls.get('ks-tab')||'today',scrolled=false,seg='all',q='';
 if(tab==='client'||tab==='team')tab='meet';
 const note=t=>{$('#note').textContent=t};
 const person=id=>roster.find(p=>p.id===id);
@@ -301,21 +315,51 @@ function renderTabs(){
   $('#tabs').innerHTML=t.map(([k,l,n])=>`<button data-t="${k}" class="${tab===k?'on':''}" aria-current="${tab===k?'page':'false'}">${IC[k]}<span>${innerWidth<900&&k==='appt'?'Appts':innerWidth<900&&k==='day'?'Free':l}</span>${n?`<em aria-label="${n} due">${n}</em>`:''}</button>`).join('');
 }
 function render(){
-  if(me&&loaded&&roster.length&&!person(me)){me='';ls.set('ks-me','')}
+  document.body.classList.toggle('out',needLogin);
   renderWho();renderTabs();
   const v=$('#view');
-  if(needCode){v.innerHTML=`<section class="pick"><h2 class="disp">Enter the team code</h2><p>Ask the team for the code. You only need to do this once on this phone.</p><form id="codeF" style="display:flex;gap:8px;flex-wrap:wrap"><input id="codeI" class="sel" style="flex:1;min-width:180px" autocomplete="off" autocapitalize="none" placeholder="Team code" aria-label="Team code"><button class="btn pri">Open board</button></form></section>`;
-    $('#codeF').onsubmit=e=>{e.preventDefault();code=$('#codeI').value.trim();ls.set('ks-code',code);needCode=false;loaded=false;render();pull()};$('#codeI').focus();return}
+  if(needLogin)return renderLogin(v);
   if(!loaded){v.innerHTML='<div class="empty">Loading…</div>';return}
   if(!roster.length){v.innerHTML=`<div class="empty"><h2 class="disp" style="font-size:26px;color:var(--ink);margin:0 0 8px">Set up your team first</h2><p>Add the names of the people who share this board.</p><button class="btn pri" id="setupBtn">Add team names</button></div>`;$('#setupBtn').onclick=openTeam;return}
-  if(!me&&!local)return renderPick(v);
   tab==='day'?renderDay(v):tab==='today'?renderToday(v):renderList(v,tab);
 }
 
-/* ---------- first visit: who are you ---------- */
-function renderPick(v){
-  v.innerHTML=`<section class="pick"><h2 class="disp">Namaste! Who are you?</h2><p>Tap your name once. This phone will remember it.</p><div class="g">${roster.map(p=>`<button style="--c:${p.color}" data-me="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div></section>`;
+/* ---------- sign in: each person has their own PIN ---------- */
+let L={people:null,pick:null,teamCode:false,needCircle:false,msg:''};
+async function renderLogin(v){
+  if(!L.people){v.innerHTML='<div class="empty">Loading…</div>';try{const r=await fetch('/api/login');const j=await r.json();if(!r.ok)throw j;L.people=j.people;L.teamCode=j.teamCode}catch(e){v.innerHTML=`<div class="empty">${e&&e.error==='no_database'?'Setup needed: no database is connected yet.':'Can’t reach the board. Check your internet and reload.'}</div>`;return}}
+  const P=L.people.find(p=>p.id===L.pick);
+  if(!P){
+    v.innerHTML=`<section class="pick"><h2 class="disp">Namaste! Who are you?</h2><p>Tap your name to sign in.</p><div class="g">${L.people.map(p=>`<button style="--c:${p.color}" data-login="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div></section>`;return}
+  const create=!P.hasPin;
+  v.innerHTML=`<section class="pick"><button class="btn" data-login="" style="margin-bottom:14px">← Not ${esc(P.name.split(' ')[0])}?</button>
+  <h2 class="disp">${create?'Create your PIN':'Hi '+esc(P.name.split(' ')[0])+', enter your PIN'}</h2>
+  <p>${create?'Pick 4 to 6 numbers only you know. You’ll use it to sign in on any phone.':'The PIN you set the first time you signed in.'}</p>
+  <form id="logF" style="display:grid;gap:10px;max-width:360px">
+    <input id="pinI" class="sel" type="password" inputmode="numeric" autocomplete="${create?'new-password':'current-password'}" maxlength="6" pattern="[0-9]*" placeholder="PIN" aria-label="PIN" style="font-size:24px;letter-spacing:.3em;text-align:center;min-height:56px">
+    ${create?`<input id="pin2" class="sel" type="password" inputmode="numeric" maxlength="6" placeholder="Type the PIN again" aria-label="PIN again" style="font-size:20px;letter-spacing:.3em;text-align:center">`:''}
+    ${create&&L.teamCode?`<input id="tcI" class="sel" autocomplete="off" autocapitalize="none" placeholder="Team code" aria-label="Team code">`:''}
+    ${create&&L.needCircle?`<input id="ccI" class="sel" type="password" autocomplete="off" placeholder="Paras circle code" aria-label="Paras circle code"><small style="color:var(--soft)">${esc(P.name)} is in the Paras circle, which needs the circle code.</small>`:''}
+    <p class="m" id="logMsg" style="color:#e0391b;min-height:1em;margin:0">${esc(L.msg)}</p>
+    <button class="btn pri" style="min-height:52px;font-size:17px">${create?'Create PIN and sign in':'Sign in'}</button>
+  </form>${create?'':`<p class="m" style="color:var(--soft);margin-top:14px">Forgot it? Ask Aanya or Sreemoyee to reset your PIN.</p>`}</section>`;
+  $('#pinI').focus();
+  $('#logF').onsubmit=async e=>{
+    e.preventDefault();const pin=$('#pinI').value.trim();
+    if(!/^\d{4,6}$/.test(pin)){$('#logMsg').textContent='Use 4 to 6 numbers.';return}
+    if(create&&$('#pin2').value.trim()!==pin){$('#logMsg').textContent='The two PINs don’t match.';return}
+    const body={person:P.id,pin,create,teamCode:$('#tcI')?.value,circleCode:$('#ccI')?.value};
+    const btn=$('#logF button');btn.disabled=true;
+    try{const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
+      if(r.ok){tok=j.token;ls.set('ks-tok',tok);me=j.person;needLogin=false;loaded=false;L={people:null,pick:null,teamCode:false,needCircle:false,msg:''};render();pull();return}
+      const m={wrong_pin:`Wrong PIN. ${j.left} tr${j.left===1?'y':'ies'} left before a 15-minute pause.`,locked:'Too many wrong tries. Wait 15 minutes, or ask Aanya or Sreemoyee to reset your PIN.',team_code:'That team code isn’t right.',circle_code:'That circle code isn’t right.',circle_code_missing:'The Paras circle code isn’t set up yet (CIRCLE_CODE in Vercel).',pin_format:'Use 4 to 6 numbers.',no_pin:''};
+      if(j.error==='circle_code'){L.needCircle=true}
+      if(j.error==='no_pin'){P.hasPin=false}
+      L.msg=j.error==='circle_code'&&!body.circleCode?'':(m[j.error]??'Couldn’t sign in. Try again.');renderLogin(v);
+    }catch(x){btn.disabled=false;$('#logMsg').textContent='Couldn’t reach the board. Check your internet.'}
+  };
 }
+function signOut(){tok='';ls.set('ks-tok','');me='';circle=false;items=[];roster=[];rev=-1;loaded=false;needLogin=true;closeSheet();render()}
 /* ---------- today: everything that needs attention ---------- */
 function renderToday(v){
   const n=new Date(),t=keyOf(n),tm=keyOf(addDays(n,1)),hr=n.getHours();
@@ -333,6 +377,7 @@ function renderToday(v){
   v.innerHTML=h+'</div>';
 }
 /* ---------- list view (the four registers) ---------- */
+const LOCKI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const UPI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>';
 const SRCH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
 function renderList(v,k){
@@ -366,7 +411,7 @@ function card(s,showKind){
   const ph=(String(s.title)+' '+String(s.notes||'')).match(/(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b|\+?\d[\d\s-]{8,}\d/);
   const tel=ph?ph[0].replace(/[^\d+]/g,''):'';
   const srch=nrm([s.title,s.notes,s.agenda,s.reqs,s.lead,ppl.join(' '),k.label,s.status].join(' '));
-  return `<div class="card" style="--c:${k.c}" data-id="${esc(s.id)}" data-s="${esc(srch)}" role="button" tabindex="0"><i></i><div>${showKind?`<span class="k">${k.label}</span>`:''}<b>${esc(s.title||k.label)}</b>${meta?`<div class="m">${esc(meta)}</div>`:''}${extra?`<div class="a">${esc(extra)}</div>`:''}</div><div class="acts">${s.status?`<button class="st${CLOSED.has(s.status)?' closed':''}" data-st="${esc(s.id)}" title="Tap to change status">${esc(s.status)}</button>`:''}${tel?`<a class="call" href="tel:${esc(tel)}" data-call>${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>'}Call</a>`:''}</div></div>`;
+  return `<div class="card" style="--c:${k.c}" data-id="${esc(s.id)}" data-s="${esc(srch)}" role="button" tabindex="0"><i></i><div>${showKind?`<span class="k">${k.label}</span>`:''}<b>${s.private?`<span class="lk" title="Private to the Paras circle">${LOCKI}</span>`:''}${esc(s.title||k.label)}</b>${meta?`<div class="m">${esc(meta)}</div>`:''}${extra?`<div class="a">${esc(extra)}</div>`:''}</div><div class="acts">${s.status?`<button class="st${CLOSED.has(s.status)?' closed':''}" data-st="${esc(s.id)}" title="Tap to change status">${esc(s.status)}</button>`:''}${tel?`<a class="call" href="tel:${esc(tel)}" data-call>${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>'}Call</a>`:''}</div></div>`;
 }
 
 /* ---------- day board ---------- */
@@ -387,6 +432,7 @@ function renderDay(v){
       const top=(st-START*60)*PX,hgt=Math.max((en-st)*PX-2,20),free=s.kind==='free';
       const c=free?p.color:K[s.kind].c,label=free?'Free':(s.title||K[s.kind].label);
       const others=names((s.who||[]).filter(x=>x!==p.id));
+      if(s.locked){b+=`<div class="blk busy lockd" style="--c:#6d6a7e;top:${top}px;height:${hgt}px" data-locked="1" role="note" aria-label="Busy ${fmt(s.start)} to ${fmt(en0)}"><b>${LOCKI} Busy</b><small>${fmt(s.start)}–${fmt(en0)}</small></div>`;continue}
       b+=`<div class="blk ${free?'free':'busy'}" style="--c:${c};top:${top}px;height:${hgt}px" data-id="${esc(s.id)}" role="button" tabindex="0"><b>${esc(label)}</b><small>${fmt(s.start)}–${fmt(en0)}</small>${others.length&&hgt>48&&!free?`<small style="display:block">with ${esc(others.join(', '))}</small>`:''}</div>`}
     g+=`<div class="col" data-p="${esc(p.id)}" style="height:${H}px" tabindex="0" aria-label="${esc(p.name)}: tap to add">${b}</div>`}
   g+='</div>';
@@ -404,8 +450,8 @@ let keepScroll=0;
 
 /* ---------- data (Vercel API) ---------- */
 async function api(path,opt={}){
-  const r=await fetch(path,{...opt,headers:{'content-type':'application/json','x-team-code':code,...(opt.headers||{})}});
-  if(r.status===401){needCode=true;loaded=true;render();throw {code:'code'}}
+  const r=await fetch(path,{...opt,headers:{'content-type':'application/json','x-session':tok,...(opt.headers||{})}});
+  if(r.status===401){if(!needLogin){needLogin=true;render()}throw {code:'code'}}
   if(!r.ok){let j={};try{j=await r.json()}catch(x){}throw {code:'http',status:r.status,reason:j.error,detail:j.detail}}
   return r.json();
 }
@@ -422,10 +468,12 @@ async function saveRoster(members){
   roster=members;render();if(local)return;busy++;
   try{await api('/api/roster',{method:'PUT',body:JSON.stringify({members})})}catch(e){fail(e)}finally{busy--}
 }
-function fail(e){if(e&&e.code==='code')return;note('That change didn’t save. Check your internet and try again.');pull()}
+function fail(e){if(e&&e.code==='code')return;note(e&&e.reason==='private'?'That entry is private to the Paras circle, so it can’t be changed.':e&&e.reason==='circle_only'?'Only the Paras circle can change the team.':'That change didn’t save. Check your internet and try again.');pull()}
 async function pull(){
   if(local||busy)return;
-  try{const d=await api('/api/data');ai=!!d.ai;needCode=false;
+  if(location.protocol==='file:'){local=true;loaded=true;render();return}
+  if(!tok){needLogin=true;render();return}
+  try{const d=await api('/api/data');ai=!!d.ai;needLogin=false;if(d.me!==me||d.circle!==circle){me=d.me;circle=!!d.circle;loaded=false}
     if(d.rev!==rev||!loaded){if(loaded)announce(items,d.items||[]);rev=d.rev;roster=d.roster||[];items=d.items||[];loaded=true;if($('#note').textContent.startsWith('Can’t reach')||$('#note').textContent.startsWith('That change'))note('');if(!S){keepScroll=$('#wrap')?.scrollTop||keepScroll;render()}}
   }catch(e){if(e&&e.code==='code')return;if(location.protocol==='file:'){local=true;loaded=true;render();return}
     if(e&&e.reason==='no_database')note('Setup needed: no database is connected. In Vercel, open the project → Storage → connect Upstash for Redis, then Redeploy.');
@@ -488,7 +536,8 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Escape'&&!box.hidden){e.stopPropagation();tfClose()}
 },true);
 const timeOpts=(v,from,none)=>{let h=none?`<option value=""${!isT(v)?' selected':''}>${none}</option>`:'';for(let m=from;m<=24*60;m+=15)h+=`<option value="${m}"${m===v?' selected':''}>${fmt(m)}</option>`;return h};
-function blank(kind,extra){return Object.assign({id:uid(),kind,title:'',date:kind==='followup'?keyOf(new Date()):day,start:null,end:null,who:kind==='free'&&me?[me]:[],agenda:'',notes:'',lead:'',nextDate:'',timeline:'',reqs:'',status:K[kind].st[0]||'',by:me},extra||{})}
+const PRIV_DEFAULT=k=>['followup','client','appt'].includes(k);
+function blank(kind,extra){return Object.assign({id:uid(),kind,private:circle&&PRIV_DEFAULT(kind),title:'',date:kind==='followup'?keyOf(new Date()):day,start:null,end:null,who:kind==='free'&&me?[me]:[],agenda:'',notes:'',lead:'',nextDate:'',timeline:'',reqs:'',status:K[kind].st[0]||'',by:me},extra||{})}
 function openItem(s){
   if(!me&&!local){openWho();return}
   S={...s,who:[...(s.who||[])]};drawItem();
@@ -499,6 +548,8 @@ function drawItem(){
   const f=(id,label,val,type)=>type==='area'?`<label class="fld">${label}<textarea id="${id}" maxlength="600">${esc(val)}</textarea></label>`:`<label class="fld">${label}<input id="${id}" type="${type||'text'}" value="${esc(val)}" maxlength="160"></label>`;
   let body='';
   if(!free)body+=f('fT',k.name,s.title);
+  if(circle&&!free&&s.kind!=='busy'||circle&&s.kind==='busy')body+=`<label class="lockrow${s.private?' on':''}"><input type="checkbox" id="fPv" ${s.private?'checked':''}><span>${LOCKI}</span><span><b>Private to the Paras circle</b><small>${s.private?'Only Paras, the circle and people added to it see this. Everyone else just sees “Busy”.':'Everyone on the team can see this.'}</small></span></label>`;
+  else if(s.private)body+=`<p class="lockrow on" style="cursor:default"><span>${LOCKI}</span><span><b>Private to the Paras circle</b><small>You can see it because you’re added to it.</small></span></p>`;
   if(s.kind==='client')body+=f('fAg','Meeting agenda',s.agenda)+f('fLd','Client acquisition lead',s.lead);
   body+=f('fD',s.kind==='followup'?'Follow-up date':'Date',s.date,'date');
   if(s.kind!=='followup')body+=`<div class="row2">${timeField('fS','From',s.start,free||s.kind==='busy'?'e.g. 10 am':'e.g. 4 pm (optional)')}${timeField('fE','To',isT(s.end)?s.end:null,'1 hour later')}</div>`;
@@ -514,7 +565,8 @@ function drawItem(){
   ${body}<div class="warn" id="fW"></div>
   <div class="foot">${!isNew?`<button type="button" class="btn del" id="fDel">Delete</button>`:''}<button type="button" class="btn" id="fC">Cancel</button><button type="button" class="btn pri" id="fOk">Save</button></div>`,()=>{
     const sh=$('#shBody');
-    sh.querySelectorAll('.kinds button').forEach(b=>b.onclick=()=>{grab();s.kind=b.dataset.k;if(!K[s.kind].st.includes(s.status))s.status=K[s.kind].st[0]||'';if(s.kind==='free'){s.who=s.who.slice(0,1);if(!s.who.length&&me)s.who=[me];if(!isT(s.start))s.start=10*60}drawItem()});
+    const pv=$('#fPv');if(pv)pv.onchange=()=>{grab();s.private=pv.checked;s.pvTouched=true;drawItem()};
+    sh.querySelectorAll('.kinds button').forEach(b=>b.onclick=()=>{grab();s.kind=b.dataset.k;if(circle&&isNew&&!s.pvTouched)s.private=PRIV_DEFAULT(s.kind);if(!K[s.kind].st.includes(s.status))s.status=K[s.kind].st[0]||'';if(s.kind==='free'){s.who=s.who.slice(0,1);if(!s.who.length&&me)s.who=[me];if(!isT(s.start))s.start=10*60}drawItem()});
     sh.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{grab();const id=b.dataset.w;s.who=s.kind==='free'?[id]:s.who.includes(id)?s.who.filter(x=>x!==id):[...s.who,id];drawItem()});
     sh.querySelectorAll('select,input').forEach(i=>i.addEventListener('change',()=>{grab();warn()}));
     $('#fC').onclick=closeSheet;
@@ -538,7 +590,7 @@ function warn(){
   if(s.kind!=='free'&&isT(s.start)&&s.date){const e=isT(s.end)?s.end:s.start+60;
     for(const id of s.who){const p=person(id);if(!p)continue;
       const clash=items.find(x=>x.id!==s.id&&x.kind!=='free'&&isT(x.start)&&x.date===s.date&&(x.who||[]).includes(id)&&x.start<e&&(isT(x.end)?x.end:x.start+60)>s.start);
-      if(clash){out.push(`${p.name} already has “${clash.title||K[clash.kind].label}” at ${fmt(clash.start)}.`);continue}
+      if(clash){out.push(clash.locked?`${p.name} is busy at ${fmt(clash.start)}. Pick another time.`:`${p.name} already has “${clash.title||K[clash.kind].label}” at ${fmt(clash.start)}.`);continue}
       if(id!==me&&!items.some(x=>x.kind==='free'&&x.date===s.date&&(x.who||[]).includes(id)&&x.start<=s.start&&x.end>=e))out.push(`${p.name} hasn’t marked this time as free.`)}}
   $('#fW').innerHTML=out.map(t=>`<span>${esc(t)}</span>`).join('');
 }
@@ -550,7 +602,7 @@ function save(){
   if(isT(s.start)&&!isT(s.end))s.end=Math.min(s.start+60,1440);
   if(isT(s.start)&&s.end<=s.start)return $('#fW').textContent='The end time must be after the start time.';
   if(s.kind==='followup'){s.start=null;s.end=null}
-  writeItem({id:s.id,kind:s.kind,title:(s.title||'').trim(),date:s.date||'',start:s.start,end:s.end,who:s.who,agenda:s.agenda||'',notes:s.notes||'',lead:s.lead||'',nextDate:s.nextDate||'',timeline:s.timeline||'',reqs:s.reqs||'',status:s.kind==='free'?'':s.status,by:s.by||me,at:Date.now()});
+  writeItem({id:s.id,kind:s.kind,title:(s.title||'').trim(),date:s.date||'',start:s.start,end:s.end,who:s.who,agenda:s.agenda||'',notes:s.notes||'',lead:s.lead||'',nextDate:s.nextDate||'',timeline:s.timeline||'',reqs:s.reqs||'',status:s.kind==='free'?'':s.status,by:s.by||me,at:Date.now(),private:!!s.private});
   if(heard){$('#sayBox').value=''}
   closeSheet();render();
 }
@@ -574,16 +626,23 @@ function openFind(){
 }
 
 /* ---------- team ---------- */
-function openTeam(){
-  const rows=[...roster];while(rows.length<6)rows.push({id:'',name:''});
-  openSheet(`<h2 id="shT">Your team</h2><p style="color:var(--soft);margin:-6px 0 14px;font-size:15px">Everyone who shares this board.</p>
-  <div class="fld team">${rows.map((p,i)=>`<input data-id="${esc(p.id)}" value="${esc(p.name)}" placeholder="Person ${i+1}" maxlength="24" aria-label="Person ${i+1}">`).join('')}</div><div class="warn" id="fW"></div>
-  <div class="foot"><button class="btn" id="fAdd">Add another</button><button class="btn" id="fC">Cancel</button><button class="btn pri" id="fOk">Save team</button></div>`,()=>{
+async function openTeam(){
+  let acc={hasPin:[]};if(!local){try{acc=await api('/api/access')}catch(e){}}
+  const rows=roster.map(p=>({...p}));while(rows.length<5)rows.push({id:'',name:'',circle:false});
+  const row=(p,i)=>`<div class="trow" data-id="${esc(p.id)}"><input value="${esc(p.name)}" placeholder="Person ${i+1}" maxlength="24" aria-label="Person ${i+1} name"><label class="cc"><input type="checkbox" ${p.circle?'checked':''}> Circle</label>${p.id&&acc.hasPin.includes(p.id)?`<button type="button" class="btn sm" data-reset="${esc(p.id)}">Reset PIN</button>`:p.id?'<small class="np">No PIN yet</small>':''}</div>`;
+  openSheet(`<h2 id="shT">Team & access</h2><p style="color:var(--soft);margin:-6px 0 12px;font-size:15px">Tick <b>Circle</b> for people who may see Paras Sir’s private entries. Everyone else sees them only as “Busy”.</p>
+  <div class="team">${rows.map(row).join('')}</div><div class="warn" id="fW"></div>
+  <div class="foot"><button class="btn" id="fAdd">Add person</button><button class="btn" id="fC">Cancel</button><button class="btn pri" id="fOk">Save team</button></div>`,()=>{
     $('#fC').onclick=closeSheet;
-    $('#fAdd').onclick=()=>{const b=$('#shBody .team');if(b.children.length<8)b.insertAdjacentHTML('beforeend',`<input data-id="" placeholder="Person ${b.children.length+1}" maxlength="24">`)};
+    $('#fAdd').onclick=()=>{const b=$('#shBody .team');if(b.children.length<10)b.insertAdjacentHTML('beforeend',row({id:'',name:'',circle:false},b.children.length))};
+    $('#shBody').querySelectorAll('[data-reset]').forEach(b=>b.onclick=async()=>{
+      if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to reset';return}
+      try{await api('/api/access',{method:'POST',body:JSON.stringify({action:'reset',person:b.dataset.reset})});b.outerHTML='<small class="np">Reset: they’ll set a new PIN</small>'}catch(e){b.textContent='Couldn’t reset'}});
     $('#fOk').onclick=()=>{const used=new Set(roster.map(p=>p.color));
-      const m=[...$('#shBody').querySelectorAll('.team input')].map(i=>({id:i.dataset.id,name:i.value.trim()})).filter(p=>p.name).map(p=>{const o=roster.find(r=>r.id===p.id);if(o)return{...o,name:p.name};const color=PCOL.find(c=>!used.has(c))||PCOL[0];used.add(color);return{id:uid(),name:p.name,color}});
-      if(!m.length)return $('#fW').textContent='Add at least one name.';saveRoster(m);closeSheet()};
+      const m=[...$('#shBody').querySelectorAll('.trow')].map(r=>({id:r.dataset.id,name:r.querySelector('input').value.trim(),circle:r.querySelector('.cc input').checked})).filter(p=>p.name).map(p=>{const o=roster.find(r=>r.id===p.id);if(o)return{...o,name:p.name,circle:p.circle};const color=PCOL.find(c=>!used.has(c))||PCOL[0];used.add(color);return{id:uid(),name:p.name,color,circle:p.circle}});
+      if(!m.length)return $('#fW').textContent='Add at least one name.';
+      if(!local&&!m.some(p=>p.id===me&&p.circle))return $('#fW').textContent='Keep yourself in the circle, or ask another circle member to remove you.';
+      saveRoster(m);closeSheet()};
   });
 }
 
@@ -641,9 +700,11 @@ async function quickAdd(){
 $('#tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;if(tab!==b.dataset.t){q=''}tab=b.dataset.t;ls.set('ks-tab',tab);render();scrollTo({top:0})};
 addEventListener('resize',()=>renderTabs());
 function openWho(){
-  openSheet(`<h2 id="shT">Who’s using this phone?</h2><div class="pick" style="padding:0"><div class="g">${roster.map(p=>`<button style="--c:${p.color}" data-me="${esc(p.id)}" aria-pressed="${p.id===me}">${p.id===me?'✓ ':''}${esc(p.name)}</button>`).join('')}</div></div><div class="foot"><button class="btn" id="editTeam">Edit team names</button></div>`,()=>{$('#editTeam').onclick=openTeam});
+  const p=person(me);
+  openSheet(`<h2 id="shT">${esc(p?p.name:'Account')}</h2><p style="color:var(--soft);margin:-6px 0 14px">${circle?`${LOCKI.replace('<svg','<svg style="width:16px;height:16px;vertical-align:-2px"')} In the Paras circle: you see private entries.`:'Team member: private entries of the Paras circle show as “Busy”.'}</p>
+  <div class="foot" style="justify-content:flex-start">${circle?'<button class="btn" id="editTeam">Team & access</button>':''}<button class="btn" id="signOut">Sign out</button></div>`,()=>{$('#signOut').onclick=signOut;const t=$('#editTeam');if(t)t.onclick=openTeam});
 }
-$('#whoBtn').onclick=()=>{if(roster.length)openWho()};
+$('#whoBtn').onclick=()=>{if(me)openWho()};
 $('#addBtn').onclick=()=>{if(!me&&!local){openWho();return}openAdd();setTimeout(()=>{if(innerWidth>=900)$('#sayBox').focus()},250)};
 $('#view').addEventListener('click',e=>{
   const sp=e.target.closest('#speakBtn');if(sp){if(!me&&!local){openWho();return}openAdd();if(SR&&!rec)$('#micBtn').click();else setTimeout(()=>$('#sayBox').focus(),250);return}
@@ -681,10 +742,11 @@ $('#micBtn').onclick=()=>{
   try{rec.start();recUI(true)}catch(e){rec=null;recUI(false)}
 };
 $('#view').addEventListener('click',e=>{
-  const pk=e.target.closest('[data-me]');if(pk){me=pk.dataset.me;ls.set('ks-me',me);render();toast('Hi '+(person(me)?.name.split(' ')[0]||'')+'!');return}
+  const lg=e.target.closest('[data-login]');if(lg){L.pick=lg.dataset.login||null;L.msg='';L.needCircle=false;render();return}
   const st=e.target.closest('[data-st]');
   if(st){e.stopPropagation();const s=items.find(x=>x.id===st.dataset.st);if(!s)return;const l=K[s.kind].st;writeItem({...s,status:l[(l.indexOf(s.status)+1)%l.length],at:Date.now()});return}
   const dy=e.target.closest('.day');if(dy){day=dy.dataset.k;keepScroll=$('#wrap')?.scrollTop||0;render();return}
+  if(e.target.closest('[data-locked]')){toast('Busy. Details are private to the Paras circle.');return}
   const b=e.target.closest('.blk,.card');if(b){const s=items.find(x=>x.id===b.dataset.id);if(s)openItem(s);return}
   const c=e.target.closest('.col');if(!c)return;
   const m=Math.min(Math.max(Math.floor((START*60+(e.clientY-c.getBoundingClientRect().top)/PX)/30)*30,START*60),END*60-60),pid=c.dataset.p;
@@ -790,7 +852,6 @@ setTimeout(()=>{if(me)loadPref()},3000);
 const XLSX_URL='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
 const loadScript=src=>new Promise((ok,no)=>{if(window.XLSX)return ok();const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>no({msg:'Couldn’t load the spreadsheet reader. Check your internet and try again.'});document.head.appendChild(sc)});
 
-document.addEventListener('click',e=>{const pk=e.target.closest('#sheet [data-me]');if(pk){me=pk.dataset.me;ls.set('ks-me',me);closeSheet();render();toast('This phone is now '+(person(me)?.name||''))}});
 $('#upFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)};
 const toB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(f)});
 function cellDate(v){

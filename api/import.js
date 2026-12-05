@@ -1,11 +1,12 @@
 // POST /api/import {text | pdf(base64), name, today, team} -> {entries:[...]} read by Claude.
 // Used for PDFs and for spreadsheets the page can't read by itself. Needs ANTHROPIC_API_KEY.
-import { authed, body } from '../lib/http.mjs';
+import { body } from '../lib/http.mjs';
+import { viewerFrom } from '../lib/auth.mjs';
 
 export const config = { maxDuration: 60 };
 
 export default async function handler(req, res) {
-  if (!authed(req, res)) return;
+  if (!(await viewerFrom(req).catch(() => null))) return res.status(401).json({ error: 'login_required' });
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return res.status(501).json({ error: 'no_ai' });

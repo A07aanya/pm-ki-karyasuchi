@@ -1,10 +1,11 @@
 // POST /api/parse {text, today, weekday, team, me} -> one entry, read by Claude.
 // Needs ANTHROPIC_API_KEY in the Vercel project's environment variables. Without it the page
 // falls back to its own simpler reader.
-import { authed, body } from '../lib/http.mjs';
+import { body } from '../lib/http.mjs';
+import { viewerFrom } from '../lib/auth.mjs';
 
 export default async function handler(req, res) {
-  if (!authed(req, res)) return;
+  if (!(await viewerFrom(req).catch(() => null))) return res.status(401).json({ error: 'login_required' });
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return res.status(501).json({ error: 'no_ai' });

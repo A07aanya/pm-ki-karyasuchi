@@ -24,6 +24,21 @@ It starts with the team (Paras Mani, Aanya, Sreemoyee, Arti Kabra, Deep) and the
 
 To use your own domain, add it under **Settings → Domains**.
 
+## Logins and Paras Sir's privacy
+
+Everyone signs in with **their own PIN** (4–6 numbers), so the board always knows who is looking. Nobody can open the board as someone else.
+
+- **The Paras circle** (Paras Mani, Aanya, Sreemoyee) sees everything.
+- **Everyone else** (Arti, Deep) sees private entries only as a grey **Busy** block at that time. They don't see the name, notes, agenda or who else is there. The server leaves those details out of what it sends them, so they can't be found in the page or the phone's browser tools. They can still see that Paras is busy, so they never book over it.
+- Private by default: **follow-ups, client meetings and appointments**. Team meetings are open to all. Any circle member can switch the 🔒 **Private to the Paras circle** box on or off for each entry.
+- People added to a private entry can see it.
+- Only the circle can change the team, mark entries private, or reset someone's PIN (avatar → **Team & access**).
+- After 5 wrong PINs, that person is paused for 15 minutes.
+
+Setup in Vercel → Settings → Environment Variables (then redeploy):
+- `TEAM_CODE`: needed by anyone creating their PIN for the first time.
+- `CIRCLE_CODE`: an extra code needed only when a **circle** member creates their PIN. Share it only with Paras Sir and Sreemoyee.
+
 ## Upload a file
 
 Tap **Upload file** (bottom right) and pick the Karyasuchi Excel (.xlsx, .xls or .csv) or a PDF. The board shows what's new and what changed. Untick anything you don't want, then tap **Update**.
@@ -73,7 +88,7 @@ While the app is still in Meta's test mode, add each person's number as a test r
 
 ## Something not working?
 
-Open `your-site.vercel.app/api/health`. It shows whether the database, team code, smart-fill, reminder key and WhatsApp are set up. Any problem also shows as an orange message at the top of the board.
+Open `your-site.vercel.app/api/health`. It shows whether the database, team code, circle code, smart-fill, reminder key and WhatsApp are set up. Any problem also shows as an orange message at the top of the board.
 
 ## Run it on your computer
 

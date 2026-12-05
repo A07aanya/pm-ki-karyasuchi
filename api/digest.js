@@ -1,6 +1,7 @@
 // Morning plan, sent by Vercel Cron every day at 8:00 am India time (see vercel.json).
 import { getAll } from '../lib/store.mjs';
 import { notify, todayIST, fmtTime, label } from '../lib/push.mjs';
+import { canSee } from '../lib/privacy.mjs';
 
 const CLOSED = new Set(['Done', 'Closed', 'Won', 'Lost', 'Cancelled']);
 
@@ -12,9 +13,10 @@ export default async function handler(req, res) {
     const { roster, items } = await getAll();
     const t = todayIST();
     const open = items.filter((i) => i.kind !== 'free' && !CLOSED.has(i.status));
-    const overdueFU = open.filter((i) => i.kind === 'followup' && i.date && i.date <= t).length;
     let sent = 0;
     for (const p of roster) {
+      const v = { person: p.id, circle: Boolean(p.circle) };
+      const overdueFU = open.filter((i) => canSee(i, v) && i.kind === 'followup' && i.date && i.date <= t).length;
       const mine = open.filter((i) => i.date === t && (i.who || []).includes(p.id))
         .sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999));
       if (!mine.length && !overdueFU) continue;

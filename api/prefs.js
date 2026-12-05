@@ -1,6 +1,7 @@
 // GET /api/prefs?person=ID -> {leads, phone, whatsapp}; PUT {person, leads, phone, whatsapp} saves them.
 import { getPrefs, putPref } from '../lib/store.mjs';
-import { authed, body } from '../lib/http.mjs';
+import { body } from '../lib/http.mjs';
+import { login } from '../lib/auth.mjs';
 import { cleanPhone, waEnabled } from '../lib/whatsapp.mjs';
 
 const OK_LEADS = [10, 15, 30, 45, 60, 120];
@@ -8,10 +9,9 @@ export const DEFAULT_PREF = { leads: [30], phone: '', whatsapp: false };
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (!authed(req, res)) return;
   try {
-    const id = String((req.method === 'GET' ? req.query.person : (await body(req)).person) || '');
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return res.status(400).json({ error: 'bad_person' });
+    const v = await login(req, res); if (!v) return;
+    const id = v.person; // you can only see and change your own settings
     if (req.method === 'GET') {
       const p = (await getPrefs())[id] || DEFAULT_PREF;
       return res.status(200).json({ ...DEFAULT_PREF, ...p, waReady: waEnabled() });

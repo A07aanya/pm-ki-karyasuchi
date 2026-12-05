@@ -1,16 +1,17 @@
 // GET /api/push -> {publicKey}; POST {sub, person} saves this phone; DELETE {endpoint} removes it.
 import { keys, notify } from '../lib/push.mjs';
 import { putSub, delSub } from '../lib/store.mjs';
-import { authed, body } from '../lib/http.mjs';
+import { body } from '../lib/http.mjs';
+import { login } from '../lib/auth.mjs';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (!authed(req, res)) return;
   try {
+    const v = await login(req, res); if (!v) return;
     if (req.method === 'GET') return res.status(200).json({ publicKey: (await keys()).publicKey });
     const b = await body(req);
     if (req.method === 'POST') {
-      const sub = b.sub, person = String(b.person || '');
+      const sub = b.sub, person = v.person;
       if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys || !/^[A-Za-z0-9_-]{1,64}$/.test(person))
         return res.status(400).json({ error: 'bad_sub' });
       await putSub({ endpoint: sub.endpoint, sub: { endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) } }, person, at: Date.now() });
