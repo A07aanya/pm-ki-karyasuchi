@@ -183,6 +183,13 @@ details.grp summary{cursor:pointer;color:var(--soft);font-weight:600;min-height:
 .fld input,.fld select,.fld textarea{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 12px;font-size:16px;color:var(--ink)}
 .fld textarea{padding:10px 12px;min-height:72px;resize:vertical}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tf{position:relative;display:flex}
+.tf input{flex:1;width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 46px 0 12px;font-size:16px;color:var(--ink)}
+.tfb{position:absolute;right:3px;top:3px;bottom:3px;width:40px;border:0;border-radius:10px;background:none;color:var(--soft);cursor:pointer;display:grid;place-items:center}
+.tfb:hover{background:var(--line)}.tfb svg{width:18px;height:18px}
+.tfl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;max-height:220px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:4px}
+.tfl div{padding:10px 12px;border-radius:8px;cursor:pointer;font-size:16px;color:var(--ink)}
+.tfl div:hover,.tfl div.hi{background:var(--panel)}.tfl div.on{background:var(--ink);color:var(--bg)}
 .kinds{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;scrollbar-width:none}
 .kinds button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--c);background:none;font-weight:600;cursor:pointer;color:var(--ink)}
 .kinds button.on{background:var(--c);color:#fff}
@@ -437,7 +444,49 @@ function openAdd(){$('#addSheet').classList.add('on');$('#scrim').classList.add(
 function closeAdd(keepScrim){if(rec)stopRec();$('#addSheet').classList.remove('on');if(!keepScrim&&!$('#sheet').classList.contains('on'))$('#scrim').classList.remove('on')}
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]')){if(e.target.closest('#addSheet'))closeAdd();else closeSheet()}});
 $('#scrim').onclick=()=>{closeSheet();closeAdd()};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();closeAdd()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.querySelector('.tfl:not([hidden])')){tfClose();return}closeSheet();closeAdd()}});
+/* time box: type it ("4:30 pm", "16:30", "4 baje") or pick from the list */
+function parseTime(t){
+  t=nrm(t).replace(/baje|bje|o'?clock|hrs?|hours/g,'').replace(/\s+/g,' ').trim();if(!t)return null;
+  if(t==='noon'||t==='dopahar')return 720;if(t==='midnight')return 1440;
+  let m=t.match(/^(\d{1,2})(?:[:. ](\d{2}))?\s*(am|pm|a|p|a\.m\.|p\.m\.)?$/);
+  if(!m){const c=t.match(/^(\d{3,4})$/);if(c){const v=c[1].padStart(4,'0');m=[0,v.slice(0,2),v.slice(2),null]}}
+  if(!m)return NaN;
+  let h=+m[1];const mm=+(m[2]||0);const ap=(m[3]||'').replace(/\./g,'')[0];
+  if(mm>59||h>24)return NaN;
+  if(ap==='p'&&h<12)h+=12;if(ap==='a'&&h===12)h=0;
+  if(!ap&&h>=1&&h<=6)h+=12;
+  const v=h*60+mm;return v<=1440?v:NaN;
+}
+function timeField(id,label,val,ph){
+  return `<div class="fld"><label for="${id}">${label}</label><div class="tf"><input id="${id}" autocomplete="off" inputmode="text" enterkeyhint="done" placeholder="${esc(ph)}" value="${isT(val)?fmt(val):''}" aria-label="${label} time"><button type="button" class="tfb" data-tf="${id}" aria-label="Pick ${label.toLowerCase()} time" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><div class="tfl" role="listbox" hidden></div></div></div>`;
+}
+function tfOpen(inp,filter){
+  const box=inp.parentElement.querySelector('.tfl'),cur=parseTime(inp.value),f=nrm(filter||'');
+  let opts=[];for(let m=6*60;m<=24*60;m+=15)opts.push(m);
+  if(f&&!isNaN(parseTime(f))&&parseTime(f)!==null){const want=parseTime(f);opts=opts.filter(m=>Math.abs(m-want)<=120||Math.abs(m-(want%720))<=60)}
+  else if(f)opts=opts.filter(m=>nrm(fmt(m)).replace(/\s/g,'').startsWith(f.replace(/\s/g,'')));
+  if(!opts.length){box.hidden=true;return}
+  box.innerHTML=opts.map(m=>`<div role="option" data-m="${m}" class="${m===cur?'on':''}">${fmt(m)}</div>`).join('');box.hidden=false;
+  const from=inp.id==='fE'?parseTime(($('#fS')||{}).value||''):null,near=isT(cur)?cur:isT(from)?from+60:9*60;
+  const on=box.querySelector('.on')||[...box.children].find(o=>+o.dataset.m>=near);if(on&&!box.querySelector('.on'))on.classList.add('hi');if(on)box.scrollTop=on.offsetTop-box.clientHeight/2+20;
+}
+function tfClose(){document.querySelectorAll('.tfl').forEach(b=>b.hidden=true)}
+function tfSet(inp,m){inp.value=isT(m)?fmt(m):'';tfClose();inp.dispatchEvent(new Event('change',{bubbles:true}))}
+document.addEventListener('pointerdown',e=>{
+  const o=e.target.closest('.tfl [data-m]');if(o){e.preventDefault();tfSet(o.closest('.tf').querySelector('input'),+o.dataset.m);return}
+  const b=e.target.closest('.tfb');if(b){e.preventDefault();document.querySelectorAll('.tf input').forEach(x=>{const v=parseTime(x.value);if(isT(v))x.value=fmt(v)});const inp=$('#'+b.dataset.tf);const box=inp.parentElement.querySelector('.tfl');if(box.hidden){tfClose();tfOpen(inp)}else tfClose();return}
+  if(!e.target.closest('.tf'))tfClose();
+});
+document.addEventListener('input',e=>{const i=e.target.closest('.tf input');if(i)tfOpen(i,i.value)});
+document.addEventListener('focusin',e=>{const i=e.target.closest('.tf input');if(i&&innerWidth>=600)tfOpen(i)});
+document.addEventListener('focusout',e=>{const i=e.target.closest('.tf input');if(!i)return;setTimeout(()=>{if(document.activeElement!==i)i.parentElement.querySelector('.tfl').hidden=true},150);const v=parseTime(i.value);if(isT(v))i.value=fmt(v)});
+document.addEventListener('keydown',e=>{
+  const i=e.target.closest&&e.target.closest('.tf input');if(!i)return;const box=i.parentElement.querySelector('.tfl');
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(box.hidden)tfOpen(i);const os=[...box.children];let k=os.findIndex(o=>o.classList.contains('hi'));os.forEach(o=>o.classList.remove('hi'));k=k<0?Math.max(0,os.findIndex(o=>o.classList.contains('on'))):k+(e.key==='ArrowDown'?1:-1);k=Math.max(0,Math.min(os.length-1,k));if(os[k]){os[k].classList.add('hi');os[k].scrollIntoView({block:'nearest'})}}
+  else if(e.key==='Enter'){const h=box.querySelector('.hi');if(!box.hidden&&h){e.preventDefault();tfSet(i,+h.dataset.m)}else{tfClose();i.blur()}}
+  else if(e.key==='Escape'&&!box.hidden){e.stopPropagation();tfClose()}
+},true);
 const timeOpts=(v,from,none)=>{let h=none?`<option value=""${!isT(v)?' selected':''}>${none}</option>`:'';for(let m=from;m<=24*60;m+=15)h+=`<option value="${m}"${m===v?' selected':''}>${fmt(m)}</option>`;return h};
 function blank(kind,extra){return Object.assign({id:uid(),kind,title:'',date:kind==='followup'?keyOf(new Date()):day,start:null,end:null,who:kind==='free'&&me?[me]:[],agenda:'',notes:'',lead:'',nextDate:'',timeline:'',reqs:'',status:K[kind].st[0]||'',by:me},extra||{})}
 function openItem(s){
@@ -452,7 +501,7 @@ function drawItem(){
   if(!free)body+=f('fT',k.name,s.title);
   if(s.kind==='client')body+=f('fAg','Meeting agenda',s.agenda)+f('fLd','Client acquisition lead',s.lead);
   body+=f('fD',s.kind==='followup'?'Follow-up date':'Date',s.date,'date');
-  if(s.kind!=='followup')body+=`<div class="row2"><label class="fld">From<select id="fS">${timeOpts(s.start,6*60,free?'':'No time yet')}</select></label><label class="fld">To<select id="fE">${timeOpts(isT(s.end)?s.end:null,6*60+15,'One hour')}</select></label></div>`;
+  if(s.kind!=='followup')body+=`<div class="row2">${timeField('fS','From',s.start,free||s.kind==='busy'?'e.g. 10 am':'e.g. 4 pm (optional)')}${timeField('fE','To',isT(s.end)?s.end:null,'1 hour later')}</div>`;
   body+=`<div class="fld">${free?'Whose free time':s.kind==='followup'?'Who will follow up':'Who’s going'}<div class="chips">${chips}</div></div>`;
   if(s.kind==='team')body+=f('fAg','Discussion agenda',s.agenda,'area');
   if(s.kind==='client')body+=`<div class="row2">${f('fNx','Next follow-up date',s.nextDate,'date')}${f('fTl','Committed timeline',s.timeline)}</div>`+f('fRq','Client requirements',s.reqs,'area');
@@ -477,10 +526,14 @@ function drawItem(){
 function grab(){const s=S;if(!s)return;const v=id=>{const e=$('#'+id);return e?e.value:undefined};
   const map={fT:'title',fAg:'agenda',fLd:'lead',fD:'date',fNx:'nextDate',fTl:'timeline',fRq:'reqs',fNo:'notes',fSt:'status'};
   for(const[id,key]of Object.entries(map)){const x=v(id);if(x!==undefined)s[key]=x}
-  const st=v('fS'),en=v('fE');if(st!==undefined)s.start=st===''?null:+st;if(en!==undefined)s.end=en===''?null:+en;
+  const st=v('fS'),en=v('fE');s.badTime='';
+  if(st!==undefined){const x=parseTime(st);if(Number.isNaN(x))s.badTime=st;else s.start=x}
+  if(en!==undefined){const x=parseTime(en);if(Number.isNaN(x))s.badTime=s.badTime||en;else s.end=x}
+  if(isT(s.start)&&!s.date&&$('#fD')){s.date=keyOf(new Date());$('#fD').value=s.date}
 }
 function warn(){
   const s=S,out=[];if(!s)return;
+  if(s.badTime)out.push(`Couldn’t read “${s.badTime}” as a time. Try “4 pm”, “4:30 pm” or “16:30”.`);
   if(isT(s.start)&&isT(s.end)&&s.end<=s.start)out.push('The end time must be after the start time.');
   if(s.kind!=='free'&&isT(s.start)&&s.date){const e=isT(s.end)?s.end:s.start+60;
     for(const id of s.who){const p=person(id);if(!p)continue;
@@ -491,6 +544,7 @@ function warn(){
 }
 function save(){
   grab();const s=S;
+  if(s.badTime)return warn();
   if(s.kind!=='free'&&s.kind!=='busy'&&!s.title.trim())return $('#fW').textContent=`Add the ${K[s.kind].name.toLowerCase()}.`;
   if(s.kind==='free'&&(!s.who.length||!isT(s.start)||!s.date))return $('#fW').textContent='Pick a day, a start time and whose free time it is.';
   if(isT(s.start)&&!isT(s.end))s.end=Math.min(s.start+60,1440);
